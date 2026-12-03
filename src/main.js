@@ -1,15 +1,14 @@
-import '@fontsource/amiri/400.css';
 import '@fontsource/amiri/700.css';
 import '@fontsource/marcellus/400.css';
 import './style.css';
-import { createDesert } from './scene/desert.js';
+import { createSky } from './scene/sky.js';
 
-const canvas = document.getElementById('desert');
+const canvas = document.getElementById('sky');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Weak device guess: few cores or little memory → lighter scene.
 const weak = (navigator.hardwareConcurrency || 4) <= 2 || (navigator.deviceMemory || 4) <= 2;
+if (reduced) document.documentElement.classList.add('still');
 
-createDesert(canvas, { quality: weak ? 'low' : 'high', still: reduced })
+createSky(canvas, { still: reduced, quality: weak ? 'low' : 'high' })
   .then(() => canvas.classList.add('ready'))
   .catch((err) => {
     console.error(err);

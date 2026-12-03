@@ -1,0 +1,245 @@
+import * as THREE from 'three';
+import { createNameMask } from './nameMask.js';
+import { placeStars, STROKES } from './constellation.js';
+import surahs from '../data/surahs.json';
+
+// World: the Name lives in a square of side S centred on the origin, y up.
+const S = 10;
+export const INTRO_SECONDS = 4.2;
+
+const NOISE = /* glsl */ `
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+}
+float fbm(vec2 p) {
+  float a = 0.5, s = 0.0;
+  for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = p * 2.03 + 17.1; a *= 0.5; }
+  return s;
+}`;
+
+// Deep space behind the Name: gradient, nebulae, Milky Way, thousands of stars, shooting stars.
+const backgroundFrag = /* glsl */ `
+precision highp float;
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uSpin;      // slow rotation of the sky, radians
+uniform float uPx;        // device pixels per CSS pixel
+uniform float uMotion;    // 0 when the visitor asked for reduced motion
+uniform vec3 uTop;
+uniform vec3 uBottom;
+${NOISE}
+
+float starLayer(vec2 p, float cell, float density, float t) {
+  vec2 c = floor(p / cell), f = p / cell - c;
+  float h = hash(c + cell);
+  if (h > density) return 0.0;
+  vec2 pos = 0.05 + 0.9 * hash2(c + 3.7 * cell);
+  float d = length((f - pos) * cell);                     // distance in CSS pixels
+  float b = pow(hash(c * 1.7 + 0.3), 6.0) * 0.9 + 0.03 + 0.06 * hash(c + 5.5); // a few bright, most faint
+  float tw = 1.0 + uMotion * 0.35 * sin(t * (1.0 + 3.0 * hash(c + 9.1)) + 6.28 * hash(c));
+  return b * tw * exp(-d * d * 1.6);
+}
+
+void main() {
+  vec2 frag = gl_FragCoord.xy / uPx;                       // CSS pixels
+  vec2 uv = gl_FragCoord.xy / uRes;
+  // rotate the sky around a pole far above the top-left corner
+  vec2 pole = vec2(-0.4, 1.6) * uRes / uPx;
+  float c = cos(uSpin), s = sin(uSpin);
+  vec2 p = mat2(c, -s, s, c) * (frag - pole) + pole;
+
+  vec3 col = mix(uBottom, uTop, smoothstep(0.0, 1.0, uv.y));
+
+  // Milky Way: a soft diagonal band with darker dust lanes
+  vec2 q = p / 900.0;
+  float across = dot(q, normalize(vec2(0.55, -1.0))) + 0.35 + 0.18 * (fbm(q * 2.0) - 0.5);
+  float band = exp(-across * across * 16.0);
+  float cloud = pow(fbm(q * 6.0 + 3.0), 1.5);
+  float dust = smoothstep(0.42, 0.7, fbm(q * 9.0 + 11.0));
+  vec3 milky = mix(vec3(0.45, 0.55, 0.95), vec3(0.95, 0.82, 0.7), band * band * cloud) * band * cloud * (1.0 - 0.8 * dust) * 0.42;
+  col += milky;
+
+  // faint distant nebulae
+  float neb = fbm(p / 420.0 + 5.0);
+  col += vec3(0.3, 0.12, 0.5) * pow(neb, 4.0) * 0.45;
+  col += vec3(0.05, 0.25, 0.35) * pow(fbm(p / 300.0 + 21.0), 5.0) * 0.6;
+
+  // star field, denser inside the Milky Way
+  float stars = starLayer(p, 9.0, 0.06 + 0.25 * band, uTime) * 0.6
+              + starLayer(p + 31.0, 23.0, 0.35, uTime * 0.8)
+              + starLayer(p + 77.0, 61.0, 0.5, uTime * 0.6) * 1.4;
+  col += vec3(0.85, 0.9, 1.0) * stars;
+
+  // a shooting star every ~13 s, lasting under a second
+  float period = 13.0;
+  float k = floor(uTime / period), lt = uTime - k * period;
+  if (uMotion > 0.5 && lt < 0.9) {
+    vec2 a = vec2(hash(vec2(k, 1.0)), 0.55 + 0.4 * hash(vec2(k, 2.0))) * uRes / uPx;
+    vec2 dir = normalize(vec2(-0.8 + 1.6 * step(0.5, hash(vec2(k, 3.0))), -0.45));
+    vec2 head = a + dir * lt * 520.0;
+    vec2 rel = frag - head;
+    float along = dot(rel, -dir), side = dot(rel, vec2(-dir.y, dir.x));
+    float tail = 140.0;
+    float streak = step(0.0, along) * (1.0 - smoothstep(0.0, tail, along)) * exp(-side * side * 1.2);
+    col += vec3(0.9, 0.95, 1.0) * streak * sin(lt / 0.9 * 3.1416) * 0.9;
+  }
+
+  // subtle grain avoids banding in the dark gradient
+  col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+// A faint nebula in the shape of the letters, so the constellation reads as the Name.
+const glowFrag = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uMask;
+uniform float uTime;
+uniform float uReveal;   // 0..1 during the opening
+${NOISE}
+void main() {
+  vec4 m = texture2D(uMask, vec2(vUv.x, 1.0 - vUv.y));
+  // gas, not paint: soft edges, broken up by drifting noise, brighter along the stroke centre
+  float swirl = fbm(vUv * 9.0 + vec2(uTime * 0.012, -uTime * 0.008));
+  float wisps = fbm(vUv * 22.0 - vec2(uTime * 0.02, 0.0));
+  float body = m.r * m.g * (0.4 + 0.6 * swirl);
+  float halo = m.b * m.b * (0.3 + 0.7 * wisps);
+  float a = (body * 0.2 + halo * 0.1) * uReveal;
+  vec3 tint = mix(vec3(0.45, 0.6, 1.0), vec3(0.7, 0.5, 1.0), smoothstep(0.2, 0.8, vUv.x + 0.3 * swirl));
+  gl_FragColor = vec4(tint * a, 1.0);
+}`;
+
+export async function createSky(canvas, { still = false, quality = 'high' } = {}) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : 1.5));
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 10);
+
+  // 1. background (screen-space)
+  const bgUniforms = {
+    uRes: { value: new THREE.Vector2() }, uTime: { value: 0 }, uSpin: { value: 0 }, uPx: { value: 1 },
+    uMotion: { value: still ? 0 : 1 },
+    uTop: { value: new THREE.Color('#0a1230') }, uBottom: { value: new THREE.Color('#020309') },
+  };
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: bgUniforms, depthTest: false, depthWrite: false,
+    vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: backgroundFrag,
+  }));
+  bg.frustumCulled = false;
+  bg.renderOrder = 0;
+  scene.add(bg);
+
+  // 2. glow of the letters
+  const mask = await createNameMask(1024);
+  const maskTex = new THREE.DataTexture(mask.data, mask.size, mask.size, THREE.RGBAFormat);
+  maskTex.minFilter = THREE.LinearMipmapLinearFilter;
+  maskTex.magFilter = THREE.LinearFilter;
+  maskTex.generateMipmaps = true;
+  maskTex.needsUpdate = true;
+  const glowUniforms = { uMask: { value: maskTex }, uTime: { value: 0 }, uReveal: { value: still ? 1 : 0 } };
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.ShaderMaterial({
+    uniforms: glowUniforms, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: glowFrag,
+  }));
+  glow.renderOrder = 1;
+  scene.add(glow);
+
+  // 3. the 114 stars and the lines joining them
+  const stars = placeStars(surahs.map((s) => s.verses));
+  const toWorld = (s) => [(s.x - 0.5) * S, (0.5 - s.y) * S];
+
+  const linePos = [], lineOrder = [];
+  for (let i = 1; i < stars.length; i++) {
+    if (stars[i].stroke !== stars[i - 1].stroke) continue; // a line never jumps between letters
+    linePos.push(...toWorld(stars[i - 1]), 0, ...toWorld(stars[i]), 0);
+    lineOrder.push(i, i);
+  }
+  const lineGeo = new THREE.BufferGeometry();
+  lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePos, 3));
+  lineGeo.setAttribute('order', new THREE.Float32BufferAttribute(lineOrder, 1));
+  const starUniforms = { uTime: { value: 0 }, uLit: { value: still ? 999 : 0 }, uPx: { value: 1 }, uScale: { value: 1 }, uMotion: { value: still ? 0 : 1 } };
+  const lines = new THREE.LineSegments(lineGeo, new THREE.ShaderMaterial({
+    uniforms: starUniforms, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float order; uniform float uLit; varying float vA;
+      void main(){ vA = clamp(uLit - order - 1.0, 0.0, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(vec3(0.62, 0.74, 1.0) * 0.42 * vA, 1.0); }',
+  }));
+  lines.renderOrder = 2;
+  scene.add(lines);
+
+  const starPos = [], starMag = [], starIdx = [];
+  stars.forEach((s, i) => { starPos.push(...toWorld(s), 0); starMag.push(s.mag); starIdx.push(i); });
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+  starGeo.setAttribute('mag', new THREE.Float32BufferAttribute(starMag, 1));
+  starGeo.setAttribute('idx', new THREE.Float32BufferAttribute(starIdx, 1));
+  const points = new THREE.Points(starGeo, new THREE.ShaderMaterial({
+    uniforms: starUniforms, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `
+      attribute float mag; attribute float idx;
+      uniform float uTime, uLit, uPx, uScale, uMotion;
+      varying float vMag, vOn, vTw;
+      void main() {
+        vMag = mag;
+        float since = uLit - idx;                  // seconds-ish since this star lit, in star units
+        vOn = clamp(since, 0.0, 1.0) * (1.0 + 1.2 * exp(-max(since, 0.0) * 2.5) * step(0.0, since)); // a little flash when it lights
+        vTw = 1.0 + uMotion * 0.12 * sin(uTime * (1.3 + fract(idx * 0.37) * 2.0) + idx);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = uPx * uScale * (12.0 + 52.0 * mag);
+      }`,
+    fragmentShader: /* glsl */ `
+      varying float vMag, vOn, vTw;
+      void main() {
+        vec2 d = gl_PointCoord - 0.5;
+        float r = length(d);
+        float core = exp(-r * r * 420.0);
+        float halo = exp(-r * r * 45.0) * (0.12 + 0.4 * vMag);
+        float spikes = (exp(-abs(d.x) * 110.0) + exp(-abs(d.y) * 110.0)) * exp(-r * 6.0) * 0.5 * smoothstep(0.35, 0.9, vMag);
+        float a = (core + halo + spikes) * vOn * vTw * (0.55 + 0.7 * vMag);
+        gl_FragColor = vec4(vec3(0.92, 0.95, 1.0) * a, 1.0);
+      }`,
+  }));
+  points.renderOrder = 3;
+  scene.add(points);
+
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    renderer.setSize(w, h, false);
+    const aspect = w / h;
+    // fit the Name: ≤ 90% of the width and ≤ 72% of the height
+    const halfH = Math.max(S / 0.72, S / (0.9 * aspect)) / 2;
+    Object.assign(camera, { top: halfH, bottom: -halfH, left: -halfH * aspect, right: halfH * aspect });
+    camera.updateProjectionMatrix();
+    const px = renderer.getPixelRatio();
+    bgUniforms.uRes.value.set(w * px, h * px);
+    bgUniforms.uPx.value = px;
+    starUniforms.uPx.value = px;
+    // stars keep the same size relative to the Name on every screen
+    starUniforms.uScale.value = Math.min(1.25, Math.max(0.55, (h / (2 * halfH)) / 70));
+    renderer.render(scene, camera);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const t0 = performance.now();
+  function frame(now) {
+    const t = (now - t0) / 1000;
+    bgUniforms.uTime.value = t;
+    bgUniforms.uSpin.value = t * 0.0035;
+    glowUniforms.uTime.value = t;
+    // opening: stars light one by one in mushaf order, lines follow, then the glow rises
+    starUniforms.uLit.value = (t / (INTRO_SECONDS - 0.8)) * 114;
+    starUniforms.uTime.value = t;
+    glowUniforms.uReveal.value = Math.min(1, Math.max(0, (t - 1.5) / 2.5));
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  if (!still) requestAnimationFrame(frame);
+
+  return { stars, strokes: STROKES, camera, renderer };
+}

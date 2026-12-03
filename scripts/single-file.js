@@ -1,6 +1,7 @@
 // Builds dist/ then packs it into one HTML file that opens with a double-click (no server needed).
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 const dir = 'dist/assets/';
+if (readdirSync(dir).filter((f) => f.endsWith('.js')).length !== 1) throw new Error('code was split into several files; the single file would be incomplete');
 let html = readFileSync('dist/index.html', 'utf8');
 for (const f of readdirSync(dir)) {
   const code = readFileSync(dir + f, 'utf8');

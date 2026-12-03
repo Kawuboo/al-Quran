@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createNameMask } from './nameMask.js';
-import { placeStars, STROKES } from './constellation.js';
+import { placeStars, sampleDust, STROKES } from './constellation.js';
 import surahs from '../data/surahs.json';
 
 // World: the Name lives in a square of side S centred on the origin, y up.
@@ -149,6 +149,35 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
   glow.renderOrder = 1;
   scene.add(glow);
 
+  // 2b. thousands of tiny stars filling the full calligraphic shape of the letters
+  const dust = sampleDust(mask.data, mask.size, quality === 'high' ? 9000 : 4000);
+  const dPos = [], dB = [];
+  for (let k = 0; k < dust.length; k += 3) { dPos.push((dust[k] - 0.5) * S, (0.5 - dust[k + 1]) * S, 0); dB.push(dust[k + 2]); }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.Float32BufferAttribute(dPos, 3));
+  dustGeo.setAttribute('b', new THREE.Float32BufferAttribute(dB, 1));
+  const dustPts = new THREE.Points(dustGeo, new THREE.ShaderMaterial({
+    uniforms: glowUniforms, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `
+      attribute float b; uniform float uTime, uReveal; uniform float uPxD;
+      varying float vA; varying vec3 vC;
+      void main() {
+        // revealed right to left, like the writing
+        float sweep = clamp((uReveal * 1.6) - (0.5 - position.x / ${S.toFixed(1)}) , 0.0, 1.0);
+        float tw = 0.75 + 0.25 * sin(uTime * (0.7 + b * 2.0) + position.x * 37.0 + position.y * 11.0);
+        vA = (0.14 + 0.6 * b) * tw * sweep;
+        vC = mix(vec3(0.62, 0.72, 1.0), vec3(1.0, 0.96, 0.9), b);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = uPxD * (1.2 + 2.6 * b);
+      }`,
+    fragmentShader: /* glsl */ `
+      varying float vA; varying vec3 vC;
+      void main() { float r = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vC * vA * smoothstep(0.5, 0.0, r), 1.0); }`,
+  }));
+  glowUniforms.uPxD = { value: 1 };
+  dustPts.renderOrder = 1;
+  scene.add(dustPts);
+
   // 3. the 114 stars and the lines joining them
   const stars = placeStars(surahs.map((s) => s.verses));
   const toWorld = (s) => [(s.x - 0.5) * S, (0.5 - s.y) * S];
@@ -167,7 +196,7 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
     uniforms: starUniforms, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute float order; uniform float uLit; varying float vA;
       void main(){ vA = clamp(uLit - order - 1.0, 0.0, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(vec3(0.62, 0.74, 1.0) * 0.42 * vA, 1.0); }',
+    fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(vec3(0.62, 0.74, 1.0) * 0.22 * vA, 1.0); }',
   }));
   lines.renderOrder = 2;
   scene.add(lines);
@@ -200,7 +229,7 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
         float core = exp(-r * r * 420.0);
         float halo = exp(-r * r * 45.0) * (0.12 + 0.4 * vMag);
         float spikes = (exp(-abs(d.x) * 110.0) + exp(-abs(d.y) * 110.0)) * exp(-r * 6.0) * 0.5 * smoothstep(0.35, 0.9, vMag);
-        float a = (core + halo + spikes) * vOn * vTw * (0.55 + 0.7 * vMag);
+        float a = (core * 1.25 + halo * 1.3 + spikes) * vOn * vTw * (0.65 + 0.75 * vMag);
         gl_FragColor = vec4(vec3(0.92, 0.95, 1.0) * a, 1.0);
       }`,
   }));
@@ -219,6 +248,7 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
     bgUniforms.uRes.value.set(w * px, h * px);
     bgUniforms.uPx.value = px;
     starUniforms.uPx.value = px;
+    glowUniforms.uPxD.value = px * Math.min(1.4, Math.max(0.8, (h / (2 * halfH)) / 70));
     // stars keep the same size relative to the Name on every screen
     starUniforms.uScale.value = Math.min(1.25, Math.max(0.55, (h / (2 * halfH)) / 70));
     renderer.render(scene, camera);

@@ -56,3 +56,22 @@ export function placeStars(verseCounts) {
   });
   return stars;
 }
+
+// Star dust that fills the full calligraphic shape of the letters.
+// mask: RGBA bytes (R = ink, G = depth inside the stroke), size×size. Deterministic for a given seed.
+// Returns [x, y, brightness, ...] with x,y in [0,1] (y down); denser toward the stroke centre.
+export function sampleDust(mask, size, count, seed = 7) {
+  let a = seed >>> 0;
+  const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const out = new Float32Array(count * 3);
+  for (let k = 0, tries = 0; k < count && tries < count * 400; tries++) {
+    const x = rnd(), y = rnd();
+    const i = (Math.floor(y * size) * size + Math.floor(x * size)) * 4;
+    if (mask[i] < 128) continue;
+    if (rnd() > 0.25 + 0.75 * (mask[i + 1] / 255)) continue; // fewer grains near the edges: soft, gaseous outline
+    out[k * 3] = x; out[k * 3 + 1] = y;
+    out[k * 3 + 2] = Math.pow(rnd(), 3); // mostly faint, a few brighter
+    k++;
+  }
+  return out;
+}

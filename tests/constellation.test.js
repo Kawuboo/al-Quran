@@ -47,3 +47,15 @@ test('brightness grows with the number of verses; Al-Baqara is the brightest', (
   for (let i = 0; i < 114; i++) for (let j = 0; j < 114; j++)
     if (surahs[i].verses > surahs[j].verses) assert.ok(stars[i].mag >= stars[j].mag);
 });
+
+test('star dust lies inside the letters and is stable from one visit to the next', async () => {
+  const { sampleDust } = await import('../src/scene/constellation.js');
+  const size = 128, mask = new Uint8Array(size * size * 4);
+  ink.forEach((v, i) => { mask[i * 4] = v * 255; mask[i * 4 + 1] = v * 255; });
+  const a = sampleDust(mask, size, 500), b = sampleDust(mask, size, 500);
+  assert.deepEqual(a, b);
+  for (let k = 0; k < 500; k++) {
+    assert.ok(ink[Math.floor(a[k * 3 + 1] * size) * size + Math.floor(a[k * 3] * size)] === 1);
+    assert.ok(a[k * 3 + 2] >= 0 && a[k * 3 + 2] <= 1);
+  }
+});

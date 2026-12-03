@@ -191,3 +191,32 @@ body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
 .reading .open-list, .reading .langs { visibility: hidden; }
 .search { -webkit-appearance: none; appearance: none; }
 .search::-webkit-search-cancel-button { -webkit-appearance: none; }
+
+/* sound switch, next to the languages */
+.sound {
+  min-width: 44px; min-height: 44px; display: grid; place-items: center; padding: 0;
+  background: none; border: 0; color: var(--star); cursor: pointer; opacity: 0.55;
+}
+.sound .waves { opacity: 0; transition: opacity .4s; }
+.sound[aria-pressed="true"] { opacity: 1; }
+.sound[aria-pressed="true"] .waves { opacity: 1; }
+.sound:hover { opacity: 0.9; }
+
+/* a new surah: its title and first verses rise softly into place */
+.fresh .sheet-num, .fresh .sheet-ar, .fresh .sheet-tr, .fresh .sheet-mean, .fresh .sheet-meta, .fresh .basmala {
+  animation: rise .7s cubic-bezier(.2,.7,.2,1) both;
+}
+.fresh .sheet-ar { animation-delay: .05s; }
+.fresh .sheet-tr, .fresh .sheet-mean { animation-delay: .1s; }
+.fresh .sheet-meta { animation-delay: .15s; }
+.fresh .basmala { animation-delay: .2s; }
+.verses li { animation: rise .7s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(.25s + var(--i, 14) * 45ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.verses.flow li { animation-name: appear; }
+@keyframes appear { from { opacity: 0; } }
+/* list rows and corner buttons answer the pointer */
+.surahs button { transition: opacity .2s, transform .25s; }
+.surahs button:hover { transform: translateX(4px); }
+[dir=rtl] .surahs button:hover { transform: translateX(-4px); }
+.still .fresh *, .still .verses li { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .surahs button:hover { transform: none; } }

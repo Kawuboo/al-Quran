@@ -30,6 +30,7 @@ uniform float uPx;        // device pixels per CSS pixel
 uniform float uMotion;    // 0 when the visitor asked for reduced motion
 uniform vec3 uTop;
 uniform vec3 uBottom;
+uniform vec2 uDrift;     // parallax, CSS pixels
 ${NOISE}
 
 float starLayer(vec2 p, float cell, float density, float t) {
@@ -44,7 +45,7 @@ float starLayer(vec2 p, float cell, float density, float t) {
 }
 
 void main() {
-  vec2 frag = gl_FragCoord.xy / uPx;                       // CSS pixels
+  vec2 frag = gl_FragCoord.xy / uPx - uDrift;              // CSS pixels
   vec2 uv = gl_FragCoord.xy / uRes;
   // rotate the sky around a pole far above the top-left corner
   vec2 pole = vec2(-0.4, 1.6) * uRes / uPx;
@@ -123,6 +124,7 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
     uRes: { value: new THREE.Vector2() }, uTime: { value: 0 }, uSpin: { value: 0 }, uPx: { value: 1 },
     uMotion: { value: still ? 0 : 1 },
     uTop: { value: new THREE.Color('#0a1230') }, uBottom: { value: new THREE.Color('#020309') },
+    uDrift: { value: new THREE.Vector2() },
   };
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: bgUniforms, depthTest: false, depthWrite: false,
@@ -243,6 +245,33 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
   points.renderOrder = 3;
   scene.add(points);
 
+  // an expanding ring of light from a star: when it is chosen (silver) or read (gold)
+  const pulseUniforms = { uAge: { value: 9 }, uGold: { value: 0 }, uPx: starUniforms.uPx };
+  const pulseGeo = new THREE.BufferGeometry();
+  pulseGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
+  const pulse = new THREE.Points(pulseGeo, new THREE.ShaderMaterial({
+    uniforms: pulseUniforms, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'uniform float uPx; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = 260.0 * uPx; }',
+    fragmentShader: /* glsl */ `
+      uniform float uAge, uGold;
+      void main() {
+        float r = length(gl_PointCoord - 0.5) * 2.0;           // 0 centre .. 1 edge
+        float t = clamp(uAge / 1.6, 0.0, 1.0);
+        float ring = exp(-pow((r - t) * 14.0, 2.0)) * (1.0 - t) * (1.0 - t);
+        float flash = exp(-r * r * 30.0) * exp(-uAge * 3.0) * (0.6 + uGold);
+        vec3 col = mix(vec3(0.85, 0.92, 1.0), vec3(1.0, 0.78, 0.38), uGold);
+        gl_FragColor = vec4(col * (ring * 0.7 + flash), 1.0);
+      }`,
+  }));
+  pulse.renderOrder = 4;
+  scene.add(pulse);
+
+  // parallax: the letters' glow, the dust and the stars sit at slightly different depths
+  const layers = [[glow, 0.55], [dustPts, 0.8], [lines, 1], [points, 1], [pulse, 1]];
+  const drift = { x: 0, y: 0, tx: 0, ty: 0 };
+  let worldPerPx = 0.01;
+  let zoom = 1, zoomTo = 1, pulseAt = -1e9;
+
   let shiftPx = 0;
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -252,6 +281,7 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
     const halfH = Math.max(S / 0.72, S / (0.9 * aspect)) / 2;
     // shiftPx moves the Name sideways to leave room for the reading panel
     const dx = (shiftPx / w) * 2 * halfH * aspect;
+    worldPerPx = (2 * halfH) / h;
     Object.assign(camera, { top: halfH, bottom: -halfH, left: -halfH * aspect - dx, right: halfH * aspect - dx });
     camera.updateProjectionMatrix();
     const px = renderer.getPixelRatio();
@@ -277,6 +307,15 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
     starUniforms.uLit.value = (t / (INTRO_SECONDS - 0.8)) * 114;
     starUniforms.uTime.value = t;
     glowUniforms.uReveal.value = Math.min(1, Math.max(0, (t - 1.5) / 2.5));
+    // with no pointer, the sky still breathes a little on its own
+    const idle = 0.25;
+    drift.x += (drift.tx + idle * Math.sin(t * 0.11) - drift.x) * 0.04;
+    drift.y += (drift.ty + idle * Math.cos(t * 0.083) - drift.y) * 0.04;
+    bgUniforms.uDrift.value.set(drift.x * -6, drift.y * 6);
+    for (const [obj, depth] of layers) obj.position.set(drift.x * -16 * depth * worldPerPx, drift.y * 16 * depth * worldPerPx, 0);
+    zoom += (zoomTo - zoom) * 0.05;
+    if (Math.abs(camera.zoom - zoom) > 1e-4) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
+    pulseUniforms.uAge.value = (now - pulseAt) / 1000;
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
@@ -285,7 +324,7 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
   const v = new THREE.Vector3();
   // CSS-pixel position of star i on the canvas
   const screenPos = (i) => {
-    v.set(...toWorld(stars[i]), 0).project(camera);
+    v.set(...toWorld(stars[i]), 0).add(points.position).project(camera);
     return { x: (v.x + 1) / 2 * canvas.clientWidth, y: (1 - v.y) / 2 * canvas.clientHeight };
   };
 
@@ -297,7 +336,22 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
       stars.forEach((_, i) => { const p = screenPos(i); const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = i; } });
       return best;
     },
-    select(i) { starUniforms.uSel.value = i; render(); },
+    select(i) {
+      starUniforms.uSel.value = i;
+      zoomTo = i >= 0 ? 1.06 : 1;
+      if (i >= 0) this.pulse(i, false);
+      render();
+    },
+    // ring of light from star i; gold when the surah has just been read
+    pulse(i, gold) {
+      if (still) return;
+      pulse.geometry.attributes.position.setXYZ(0, ...toWorld(stars[i]), 0);
+      pulse.geometry.attributes.position.needsUpdate = true;
+      pulseAt = performance.now();
+      pulseUniforms.uGold.value = gold ? 1 : 0;
+    },
+    // pointer or tilt, each in -1..1; the sky leans gently toward it
+    lean(x, y) { drift.tx = Math.max(-1, Math.min(1, x)); drift.ty = Math.max(-1, Math.min(1, y)); },
     hover(i) { starUniforms.uHover.value = i; render(); },
     // read: Set of surah numbers already read
     setRead(read) { stars.forEach((s, i) => { readAttr.array[i] = read.has(s.n) ? 1 : 0; }); readAttr.needsUpdate = true; render(); },

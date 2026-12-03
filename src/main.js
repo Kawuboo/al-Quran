@@ -5,6 +5,7 @@ import './style.css';
 import { createSky } from './scene/sky.js';
 import { hourNow, skyTint } from './time.js';
 import { T, matches } from './i18n.js';
+import { createAmbience } from './ambience.js';
 import surahs from './data/surahs.json';
 import verses from './data/verses.json';
 
@@ -44,11 +45,13 @@ function setLang(l) {
     if (el.hasAttribute('data-html')) el.innerHTML = t[el.dataset.t]; // our own fixed strings (links in the credits)
     else el.textContent = t[el.dataset.t];
   }
-  for (const b of $$('.langs button')) b.setAttribute('aria-pressed', b.dataset.lang === l);
+  for (const b of $$('.langs button[data-lang]')) b.setAttribute('aria-pressed', b.dataset.lang === l);
   for (const b of $$('.modes button[data-v]')) if (b.dataset.v) b.textContent = t.modes[b.dataset.v];
   $('.modes').setAttribute('aria-label', t.modesLabel);
   $('.sheet-nav').setAttribute('aria-label', t.around);
   for (const c of $$('.close')) c.setAttribute('aria-label', t.close);
+  $('.sound').setAttribute('aria-label', t.sound);
+  $('.sound').title = t.sound;
   $('.search').placeholder = t.search;
   $('.search').setAttribute('aria-label', t.search);
   updateCount();
@@ -56,7 +59,14 @@ function setLang(l) {
   if (current >= 0) { fillSheet(current); if (wide()) slideName(sideShift(sheet)); }
   else if (!list.hidden && wide()) slideName(sideShift(list));
 }
-$('.langs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setLang(b.dataset.lang); });
+$('.langs').addEventListener('click', (e) => { const b = e.target.closest('button[data-lang]'); if (b) setLang(b.dataset.lang); });
+
+// ---- night ambience, off until asked for ----
+const ambience = createAmbience();
+$('.sound').addEventListener('click', () => {
+  ambience.set(!ambience.on);
+  $('.sound').setAttribute('aria-pressed', ambience.on);
+});
 
 // ---- reading progress: read surahs turn gold ----
 function updateCount() {
@@ -64,6 +74,7 @@ function updateCount() {
   $('.open-list').setAttribute('aria-label', t.counterLabel(read.size));
 }
 function setRead(n, on) {
+  if (on && !read.has(n)) sky?.pulse(n - 1, true); // the star flares gold
   if (on) read.add(n); else read.delete(n);
   save('lues', [...read].sort((a, b) => a - b));
   sky?.setRead(read);
@@ -237,6 +248,9 @@ function renderVerses() {
   ol.lang = LANG[mode.main];
   ol.dir = mode.main === 'ar' ? 'rtl' : 'ltr';
   ol.replaceChildren(...verses[current].map((v, j) => verseNode('li', v, j + 1)));
+  // the first verses rise in one after another; the rest are below the fold anyway
+  [...ol.children].slice(0, 14).forEach((li, j) => li.style.setProperty('--i', j));
+  sheet.classList.remove('fresh'); void sheet.offsetWidth; sheet.classList.add('fresh');
   // Al-Fatiha's first verse is the basmala itself; At-Tawba has none.
   bas.replaceChildren(...(current === 0 || current === 8 ? [] : [verseNode('p', verses[0][0], 0)]));
   bas.className = `basmala m-${mode.main}`;
@@ -305,6 +319,17 @@ canvas.addEventListener('pointerup', (e) => {
   if (moved >= 12) return;
   if (i >= 0) { closeList(false); show(i); } else { hide(); closeList(); }
 });
+
+// ---- the sky leans toward the mouse, or toward the tilt of the phone ----
+if (!reduced) {
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') sky?.lean((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
+  });
+  // shortcut: iPhones only send tilt after a permission prompt, so there the sky just drifts on its own
+  addEventListener('deviceorientation', (e) => {
+    if (e.gamma != null) sky?.lean(e.gamma / 30, (e.beta - 40) / 30);
+  });
+}
 
 // ---- start ----
 setLang(lang);

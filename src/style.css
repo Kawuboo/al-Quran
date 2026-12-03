@@ -20,3 +20,63 @@ body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
 .fallback { position: absolute; inset: auto 24px 40% 24px; text-align: center; font-size: 1.1rem; }
 @keyframes arrive { to { opacity: 0.85; } }
 .still .title { animation: none; opacity: 0.85; }
+
+/* hint under the Name, gone after a few seconds */
+.hint {
+  position: absolute; left: 0; right: 0; bottom: max(28px, env(safe-area-inset-bottom)); margin: 0;
+  text-align: center; font-size: 0.95rem; letter-spacing: 0.04em; color: var(--star); pointer-events: none;
+  opacity: 0; animation: hint 7s 5s ease-in-out forwards;
+}
+@keyframes hint { 15%, 75% { opacity: 0.6; } to { opacity: 0; } }
+.still .hint { animation: none; opacity: 0.6; }
+
+/* star name on hover / while the finger rests */
+.label {
+  position: absolute; margin: 0; transform: translate(-50%, calc(-100% - 18px)); pointer-events: none;
+  font-size: 1rem; white-space: nowrap; color: var(--star);
+  text-shadow: 0 0 12px var(--night), 0 0 4px var(--night);
+}
+.label .ar { font-family: var(--ar-font); font-size: 1.15em; margin-inline-start: 0.4em; }
+
+/* reading panel: no frame, the night simply deepens behind the text */
+.sheet {
+  position: fixed; z-index: 5; overflow-y: auto; overscroll-behavior: contain;
+  color: var(--star); text-align: center;
+  inset: 0 0 0 auto; width: min(460px, 42vw); padding: 12vh 48px 48px 72px;
+  background: linear-gradient(to right, rgb(3 5 16 / 0), rgb(3 5 16 / 0.86) 26%, rgb(3 5 16 / 0.94));
+  transform: translateX(0); transition: transform 0.6s cubic-bezier(.2,.7,.2,1), opacity 0.6s;
+}
+.sheet[hidden] { display: block; visibility: hidden; transform: translateX(40px); opacity: 0; }
+@media (max-width: 720px) {
+  .sheet {
+    inset: auto 0 0 0; width: auto; height: 86svh; padding: 18svh 24px 40px;
+    background: linear-gradient(to bottom, rgb(3 5 16 / 0), rgb(3 5 16 / 0.9) 22%, rgb(3 5 16 / 0.96));
+  }
+  .sheet[hidden] { transform: translateY(60px); }
+}
+.close {
+  position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; display: grid; place-items: center;
+  background: none; border: 0; color: var(--star); opacity: 0.7; cursor: pointer; border-radius: 50%;
+}
+@media (max-width: 720px) { .close { top: calc(18svh - 52px); } }
+.close:hover, .close:focus-visible { opacity: 1; }
+.sheet-num { margin: 0 0 6px; font-size: 1rem; letter-spacing: 0.1em; opacity: 0.6; }
+.sheet-ar { margin: 0; font: 700 clamp(2.6rem, 9vw, 3.4rem)/1.5 var(--ar-font); }
+.sheet-tr { margin: 4px 0 0; font-size: 1.35rem; }
+.sheet-mean { margin: 4px 0 0; font-size: 1.05rem; opacity: 0.75; font-style: italic; }
+.sheet-meta { margin: 22px 0 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.95rem; opacity: 0.7; }
+.sheet-nav { margin-top: 36px; display: flex; justify-content: space-between; gap: 12px; }
+.sheet-nav button {
+  min-height: 44px; padding: 0 6px; background: none; border: 0; color: var(--star); cursor: pointer;
+  font: inherit; font-size: 0.95rem; opacity: 0.7;
+}
+.sheet-nav button:hover, .sheet-nav button:focus-visible { opacity: 1; }
+.sheet-nav button:disabled { visibility: hidden; }
+:focus-visible { outline: 1px solid rgb(233 238 252 / 0.6); outline-offset: 3px; }
+
+/* below the sky */
+.foot { max-width: 640px; margin: 0 auto; padding: 56px 24px 72px; font-size: 0.9rem; line-height: 1.7; opacity: 0.7; }
+.foot .note { font-size: 1rem; }
+.foot a { color: inherit; }
+
+.reading .hint { visibility: hidden; }

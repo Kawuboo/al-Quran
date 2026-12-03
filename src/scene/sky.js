@@ -191,7 +191,7 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
   const lineGeo = new THREE.BufferGeometry();
   lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePos, 3));
   lineGeo.setAttribute('order', new THREE.Float32BufferAttribute(lineOrder, 1));
-  const starUniforms = { uTime: { value: 0 }, uLit: { value: still ? 999 : 0 }, uPx: { value: 1 }, uScale: { value: 1 }, uMotion: { value: still ? 0 : 1 } };
+  const starUniforms = { uTime: { value: 0 }, uLit: { value: still ? 999 : 0 }, uPx: { value: 1 }, uScale: { value: 1 }, uMotion: { value: still ? 0 : 1 }, uSel: { value: -1 }, uHover: { value: -1 } };
   const lines = new THREE.LineSegments(lineGeo, new THREE.ShaderMaterial({
     uniforms: starUniforms, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute float order; uniform float uLit; varying float vA;
@@ -211,18 +211,20 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
     uniforms: starUniforms, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `
       attribute float mag; attribute float idx;
-      uniform float uTime, uLit, uPx, uScale, uMotion;
-      varying float vMag, vOn, vTw;
+      uniform float uTime, uLit, uPx, uScale, uMotion, uSel, uHover;
+      varying float vMag, vOn, vTw, vSel;
       void main() {
         vMag = mag;
+        vSel = max(step(abs(idx - uSel), 0.1), 0.6 * step(abs(idx - uHover), 0.1));
         float since = uLit - idx;                  // seconds-ish since this star lit, in star units
         vOn = clamp(since, 0.0, 1.0) * (1.0 + 1.2 * exp(-max(since, 0.0) * 2.5) * step(0.0, since)); // a little flash when it lights
         vTw = 1.0 + uMotion * 0.12 * sin(uTime * (1.3 + fract(idx * 0.37) * 2.0) + idx);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = uPx * uScale * (12.0 + 52.0 * mag);
+        gl_PointSize = uPx * uScale * (12.0 + 52.0 * mag) * (1.0 + 1.4 * vSel);
       }`,
     fragmentShader: /* glsl */ `
-      varying float vMag, vOn, vTw;
+      varying float vMag, vOn, vTw, vSel;
+      uniform float uTime;
       void main() {
         vec2 d = gl_PointCoord - 0.5;
         float r = length(d);
@@ -230,19 +232,25 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
         float halo = exp(-r * r * 45.0) * (0.12 + 0.4 * vMag);
         float spikes = (exp(-abs(d.x) * 110.0) + exp(-abs(d.y) * 110.0)) * exp(-r * 6.0) * 0.5 * smoothstep(0.35, 0.9, vMag);
         float a = (core * 1.25 + halo * 1.3 + spikes) * vOn * vTw * (0.65 + 0.75 * vMag);
+        // the chosen star: brighter, with a slow breathing ring
+        float ring = exp(-pow((r - 0.36 - 0.03 * sin(uTime * 2.0)) * 30.0, 2.0)) * 0.5 * vSel;
+        a = a * (1.0 + 0.6 * vSel) + ring;
         gl_FragColor = vec4(vec3(0.92, 0.95, 1.0) * a, 1.0);
       }`,
   }));
   points.renderOrder = 3;
   scene.add(points);
 
+  let shiftPx = 0;
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     renderer.setSize(w, h, false);
     const aspect = w / h;
     // fit the Name: ≤ 90% of the width and ≤ 72% of the height
     const halfH = Math.max(S / 0.72, S / (0.9 * aspect)) / 2;
-    Object.assign(camera, { top: halfH, bottom: -halfH, left: -halfH * aspect, right: halfH * aspect });
+    // shiftPx moves the Name sideways to leave room for the reading panel
+    const dx = (shiftPx / w) * 2 * halfH * aspect;
+    Object.assign(camera, { top: halfH, bottom: -halfH, left: -halfH * aspect - dx, right: halfH * aspect - dx });
     camera.updateProjectionMatrix();
     const px = renderer.getPixelRatio();
     bgUniforms.uRes.value.set(w * px, h * px);
@@ -255,6 +263,7 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
   }
   resize();
   window.addEventListener('resize', resize);
+  const render = () => { if (still) renderer.render(scene, camera); };
 
   const t0 = performance.now();
   function frame(now) {
@@ -271,5 +280,24 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
   }
   if (!still) requestAnimationFrame(frame);
 
-  return { stars, strokes: STROKES, camera, renderer };
+  const v = new THREE.Vector3();
+  // CSS-pixel position of star i on the canvas
+  const screenPos = (i) => {
+    v.set(...toWorld(stars[i]), 0).project(camera);
+    return { x: (v.x + 1) / 2 * canvas.clientWidth, y: (1 - v.y) / 2 * canvas.clientHeight };
+  };
+
+  return {
+    stars, screenPos,
+    // nearest star to (x, y) within maxPx, or -1
+    pick(x, y, maxPx) {
+      let best = -1, bd = maxPx;
+      stars.forEach((_, i) => { const p = screenPos(i); const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = i; } });
+      return best;
+    },
+    select(i) { starUniforms.uSel.value = i; render(); },
+    hover(i) { starUniforms.uHover.value = i; render(); },
+    setShift(px) { shiftPx = px; resize(); },
+    setTint({ top, bottom }) { bgUniforms.uTop.value.setRGB(...top, THREE.SRGBColorSpace); bgUniforms.uBottom.value.setRGB(...bottom, THREE.SRGBColorSpace); render(); },
+  };
 }

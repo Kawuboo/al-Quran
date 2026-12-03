@@ -1,0 +1,28 @@
+:root {
+  --sand: #c9a27a;
+  --ink: #1d140c;
+  --pale: #fbf3e8;
+  --ui-font: 'Marcellus', 'Times New Roman', serif;
+  --ar-font: 'Amiri', serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--sand); color: var(--ink); }
+body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
+.stage { position: relative; height: 100svh; overflow: hidden; }
+#desert { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
+.title {
+  position: absolute; left: 0; right: 0; top: max(22px, env(safe-area-inset-top));
+  margin: 0; text-align: center; pointer-events: none;
+  font: 400 clamp(1.05rem, 2.4vw, 1.4rem)/1 var(--ui-font);
+  letter-spacing: 0.32em; padding-left: 0.32em; /* optical centring of tracked text */
+  color: var(--pale); text-shadow: 0 1px 12px rgb(60 35 15 / 0.35);
+  opacity: 0; animation: arrive 2.4s 1.2s ease-out forwards;
+}
+.fallback { position: absolute; inset: auto 24px 40% 24px; text-align: center; font-size: 1.1rem; }
+@keyframes arrive { to { opacity: 0.92; } }
+#desert { opacity: 0; transition: opacity 1.6s ease-out; }
+#desert.ready { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .title { animation: none; opacity: 0.92; }
+  #desert { transition: none; }
+}

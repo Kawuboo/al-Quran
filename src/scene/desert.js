@@ -11,6 +11,8 @@ const FOV = 30;
 export async function createDesert(canvas, { quality = 'high', still = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'high', powerPreference: 'high-performance' });
   const maxDpr = quality === 'high' ? 2 : 1.5;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
 
   const scene = new THREE.Scene();
@@ -39,10 +41,10 @@ export async function createDesert(canvas, { quality = 'high', still = false } =
     uTime: { value: 0 },
     // Étape 1: a fixed late-afternoon sun. Étape 2 drives these from the clock.
     uSunDir: { value: new THREE.Vector3(-0.74, 0.5, -0.4).normalize() },
-    uSunCol: { value: new THREE.Color(1.0, 0.9, 0.76) },
-    uAmb: { value: new THREE.Color(0.52, 0.4, 0.42) },
-    uSand: { value: new THREE.Color('#e7b583') },
-    uSandShade: { value: new THREE.Color('#d09a68') },
+    uSunCol: { value: new THREE.Color(1.25, 1.08, 0.9) },
+    uAmb: { value: new THREE.Color(0.30, 0.33, 0.46) },
+    uSand: { value: new THREE.Color('#dc9558') },
+    uSandShade: { value: new THREE.Color('#c27a43') },
     uInk: { value: new THREE.Color(0.012, 0.011, 0.01) },
   };
   const ground = new THREE.Mesh(

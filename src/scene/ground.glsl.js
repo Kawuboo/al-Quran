@@ -49,7 +49,8 @@ void main() {
   vec2 p = vP;
   vec4 d = dunes(p);
   float h = d.b * uHMax;
-  vec2 slope = (d.rg * 2.0 - 1.0) * 2.2; // exaggerated: relief must read from straight above
+  vec2 slope = (d.rg * 2.0 - 1.0) * 1.5; // mildly exaggerated: relief must read from straight above
+  vec2 duneSlope = slope;
   float nameDist = length(p) / ${S};
 
   // fine grain relief, so the sand never looks like smooth plastic
@@ -57,15 +58,17 @@ void main() {
   slope += vec2(g2 - g1, g3 - g1) * 0.35;
 
   // wind ripples: parallel ridges across the wind, gentle windward side, sharp lee side
-  float warp = vnoise(p * 0.35) * 6.0 + vnoise(p * 1.3) * 1.3;
-  float phase = (p.x * 8.5 + p.y * 2.6 + warp) / 6.2832 - uTime * 0.02;
+  float warp = vnoise(p * 0.5) * 9.0 + vnoise(p * 2.1) * 1.4;
+  float phase = (p.x * 31.0 + p.y * 9.0 + warp) / 6.2832 - uTime * 0.05;
   float f = fract(phase);
-  float ripSlope = f < 0.75 ? 0.5 : -1.5;
-  ripSlope *= smoothstep(0.0, 0.06, f) * smoothstep(1.0, 0.94, f) + 0.25;
-  float rippleAmp = 0.11 * (1.0 - smoothstep(0.35, 0.9, length(slope)))
-                  * mix(0.5, 1.0, smoothstep(0.25, 0.6, nameDist))
-                  * (0.35 + 0.65 * vnoise(p * 0.5));
-  slope += normalize(vec2(6.5, 2.0)) * ripSlope * rippleAmp;
+  float ripSlope = f < 0.72 ? 0.45 : -1.15;
+  ripSlope *= smoothstep(0.0, 0.08, f) * smoothstep(1.0, 0.9, f) + 0.3;
+  float aa = 1.0 - smoothstep(0.15, 0.45, fwidth(phase)); // fade before ripples get finer than pixels
+  float rippleAmp = 0.16 * aa * (1.0 - smoothstep(0.4, 0.9, length(slope)))
+                  * mix(0.55, 1.0, smoothstep(0.25, 0.6, nameDist))
+                  * (0.3 + 0.7 * vnoise(p * 0.45))
+                  * smoothstep(-0.08, 0.1, duneSlope.x);          // ripples live on windward faces, not on slip faces
+  slope += normalize(vec2(31.0, 9.0)) * ripSlope * rippleAmp;
 
   // the raised letters
   vec4 r = relief(p);
@@ -87,14 +90,14 @@ void main() {
   for (int i = 1; i <= ${shadowSteps}; i++) {
     float dist = (float(i) - 0.5 + grainJ) * 0.3;
     float hq = dunes(p + sd * dist).b * uHMax;
-    shadow = min(shadow, clamp(1.0 - (hq - (h + rise * dist)) * 18.0, 0.0, 1.0));
+    shadow = min(shadow, clamp(1.0 - (hq - (h + rise * dist)) * 18.0 / (1.0 + dist * 0.8), 0.0, 1.0)); // softer far from the caster
   }
   if (nameDist < 0.75) {
     for (int i = 1; i <= 14; i++) {
       float dist = (float(i) - 0.5 + grainJ) * 0.09;
       vec2 q = p + sd * dist;
       float hq = dunes(q).b * uHMax + inkHeight(q);
-      shadow = min(shadow, clamp(1.0 - (hq - (hHere + rise * dist)) * 30.0, 0.0, 1.0));
+      shadow = min(shadow, clamp(1.0 - (hq - (hHere + rise * dist)) * 30.0 / (1.0 + dist * 3.0), 0.0, 1.0));
     }
   }
 
@@ -109,16 +112,24 @@ void main() {
   float sparkle = step(0.985, hash(floor(p * 160.0))) * 0.25;
   sand *= 0.94 + 0.09 * grain;
 
+  // crests bleached a little lighter, troughs a little deeper in colour
+  float hn = h / uHMax;
+  sand *= mix(0.92, 1.06, smoothstep(0.1, 0.9, hn));
+
   float diff = max(dot(n, uSunDir), 0.0);
   float contact = 1.0 - 0.35 * r.b * (1.0 - inkCov); // sand darkens a little at the foot of the letters
-  vec3 col = sand * (uAmb * contact + uSunCol * (diff + sparkle) * shadow);
+  // sky light from above (cooler) + light bounced between dunes (warm)
+  vec3 sky = uAmb * (0.55 + 0.45 * n.y);
+  vec3 bounce = uSunCol * sand * 0.12 * (1.0 - n.y * 0.5);
+  vec3 col = sand * ((sky + bounce) * contact + uSunCol * (diff + sparkle) * shadow);
 
   // ink: matte black top, rounded edges catch a little light so the volume reads
   float inkDiff = max(dot(nInk, uSunDir), 0.0);
   vec3 hv = normalize(uSunDir + vec3(0.0, 1.0, 0.0));
-  float sheen = pow(max(dot(nInk, hv), 0.0), 18.0) * 0.05 * shadow;
+  float sheen = pow(max(dot(nInk, hv), 0.0), 10.0) * 0.025 * shadow;
   float rim = (1.0 - r.g) * inkCov;                   // the bevel band
-  vec3 inkCol = uInk * (uAmb + uSunCol * inkDiff * shadow * 1.4) + uSunCol * (sheen + rim * inkDiff * shadow * 0.07);
+  float stone = 0.85 + 0.3 * vnoise(p * 55.0) * vnoise(p * 9.0); // faint matte grain of the black surface
+  vec3 inkCol = uInk * stone * (uAmb + uSunCol * inkDiff * shadow * 1.4) + uSunCol * (sheen + rim * inkDiff * shadow * 0.04);
 
   // blown grains crossing the ink: sparse moving specks, never a fog, so the letter is untouched
   vec2 gp = p * 70.0 - vec2(${WIND[0]}, ${WIND[1]}) * uTime * 9.0;
@@ -127,5 +138,6 @@ void main() {
 
   col = mix(col, inkCol, inkCov);
   gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;

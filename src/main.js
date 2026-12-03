@@ -17,7 +17,6 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const weak = (navigator.hardwareConcurrency || 4) <= 2 || (navigator.deviceMemory || 4) <= 2;
 const canHover = matchMedia('(hover: hover)').matches;
 const wide = () => matchMedia('(min-width: 721px)').matches;
-if (reduced) root.classList.add('still');
 
 // Small saved preferences; the page works the same when storage is blocked.
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -333,7 +332,7 @@ if (!reduced) {
 
 // ---- start ----
 setLang(lang);
-createSky(canvas, { still: reduced, quality: weak ? 'low' : 'high' })
+createSky(canvas, { calm: reduced, quality: weak ? 'low' : 'high' })
   .then((s) => {
     sky = s;
     canvas.classList.add('ready');

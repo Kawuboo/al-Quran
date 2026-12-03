@@ -27,7 +27,8 @@ uniform vec2 uRes;
 uniform float uTime;
 uniform float uSpin;      // slow rotation of the sky, radians
 uniform float uPx;        // device pixels per CSS pixel
-uniform float uMotion;    // 0 when the visitor asked for reduced motion
+uniform float uMotion;    // 0 = frozen picture
+uniform float uShoot;     // 0 = no shooting stars (calm mode)
 uniform vec3 uTop;
 uniform vec3 uBottom;
 uniform vec2 uDrift;     // parallax, CSS pixels
@@ -77,7 +78,7 @@ void main() {
   // a shooting star every ~13 s, lasting under a second
   float period = 13.0;
   float k = floor(uTime / period), lt = uTime - k * period;
-  if (uMotion > 0.5 && lt < 0.9) {
+  if (uShoot > 0.5 && lt < 0.9) {
     vec2 a = vec2(hash(vec2(k, 1.0)), 0.55 + 0.4 * hash(vec2(k, 2.0))) * uRes / uPx;
     vec2 dir = normalize(vec2(-0.8 + 1.6 * step(0.5, hash(vec2(k, 3.0))), -0.45));
     vec2 head = a + dir * lt * 520.0;
@@ -113,7 +114,9 @@ void main() {
   gl_FragColor = vec4(tint * a, 1.0);
 }`;
 
-export async function createSky(canvas, { still = false, quality = 'high' } = {}) {
+// calm: for visitors who ask the system to reduce motion. Stars still light up, twinkle and glow,
+// but nothing travels across the screen: no spin, no shooting stars, no parallax, no zoom.
+export async function createSky(canvas, { still = false, calm = false, quality = 'high' } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : 1.5));
   const scene = new THREE.Scene();
@@ -122,7 +125,7 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
   // 1. background (screen-space)
   const bgUniforms = {
     uRes: { value: new THREE.Vector2() }, uTime: { value: 0 }, uSpin: { value: 0 }, uPx: { value: 1 },
-    uMotion: { value: still ? 0 : 1 },
+    uMotion: { value: still ? 0 : 1 }, uShoot: { value: still || calm ? 0 : 1 },
     uTop: { value: new THREE.Color('#0a1230') }, uBottom: { value: new THREE.Color('#020309') },
     uDrift: { value: new THREE.Vector2() },
   };
@@ -301,14 +304,14 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
   function frame(now) {
     const t = (now - t0) / 1000;
     bgUniforms.uTime.value = t;
-    bgUniforms.uSpin.value = t * 0.0035;
+    bgUniforms.uSpin.value = calm ? 0 : t * 0.0035;
     glowUniforms.uTime.value = t;
     // opening: stars light one by one in mushaf order, lines follow, then the glow rises
     starUniforms.uLit.value = (t / (INTRO_SECONDS - 0.8)) * 114;
     starUniforms.uTime.value = t;
     glowUniforms.uReveal.value = Math.min(1, Math.max(0, (t - 1.5) / 2.5));
     // with no pointer, the sky still breathes a little on its own
-    const idle = 0.25;
+    const idle = calm ? 0 : 0.25;
     drift.x += (drift.tx + idle * Math.sin(t * 0.11) - drift.x) * 0.04;
     drift.y += (drift.ty + idle * Math.cos(t * 0.083) - drift.y) * 0.04;
     bgUniforms.uDrift.value.set(drift.x * -6, drift.y * 6);
@@ -338,7 +341,7 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
     },
     select(i) {
       starUniforms.uSel.value = i;
-      zoomTo = i >= 0 ? 1.06 : 1;
+      zoomTo = i >= 0 && !calm ? 1.06 : 1;
       if (i >= 0) this.pulse(i, false);
       render();
     },
@@ -351,7 +354,8 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
       pulseUniforms.uGold.value = gold ? 1 : 0;
     },
     // pointer or tilt, each in -1..1; the sky leans gently toward it
-    lean(x, y) { drift.tx = Math.max(-1, Math.min(1, x)); drift.ty = Math.max(-1, Math.min(1, y)); },
+    lean(x, y) {
+      if (calm) return; drift.tx = Math.max(-1, Math.min(1, x)); drift.ty = Math.max(-1, Math.min(1, y)); },
     hover(i) { starUniforms.uHover.value = i; render(); },
     // read: Set of surah numbers already read
     setRead(read) { stars.forEach((s, i) => { readAttr.array[i] = read.has(s.n) ? 1 : 0; }); readAttr.needsUpdate = true; render(); },

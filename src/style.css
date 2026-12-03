@@ -3,6 +3,7 @@
   --star: #e9eefc;
   --ui-font: 'Marcellus', 'Times New Roman', serif;
   --ar-font: 'Amiri', serif;
+  --quran-font: 'Amiri Quran', 'Amiri', serif;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--night); color: var(--star); }
@@ -42,7 +43,7 @@ body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
 .sheet {
   position: fixed; z-index: 5; overflow-y: auto; overscroll-behavior: contain;
   color: var(--star); text-align: center;
-  inset: 0 0 0 auto; width: min(460px, 42vw); padding: 12vh 48px 48px 72px;
+  inset: 0 0 0 auto; width: min(600px, 46vw); padding: 12vh 48px 48px 80px;
   background: linear-gradient(to right, rgb(3 5 16 / 0), rgb(3 5 16 / 0.86) 26%, rgb(3 5 16 / 0.94));
   transform: translateX(0); transition: transform 0.6s cubic-bezier(.2,.7,.2,1), opacity 0.6s;
 }
@@ -80,3 +81,42 @@ body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
 .foot a { color: inherit; }
 
 .reading .hint { visibility: hidden; }
+
+/* reading modes: plain words, the chosen one underlined */
+.modes { margin: 30px 0 8px; font-size: 0.95rem; }
+.modes-row { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 6px; }
+.modes-row[hidden] { display: none; }
+.modes-row.sub { font-size: 0.85rem; }
+.modes-label { opacity: 0.5; margin-inline-end: 4px; }
+.modes button {
+  min-height: 44px; padding: 0 8px; background: none; border: 0; cursor: pointer;
+  font: inherit; color: var(--star); opacity: 0.55;
+  text-decoration: underline transparent; text-underline-offset: 7px; text-decoration-thickness: 1px;
+  transition: opacity .2s, text-decoration-color .2s;
+}
+.modes button:hover { opacity: 0.85; }
+.modes button[aria-pressed="true"] { opacity: 1; text-decoration-color: currentColor; }
+
+/* the verses */
+.basmala { margin: 34px 0 10px; }
+.basmala .t-ar { display: block; font: 400 1.9rem/2 var(--quran-font); }
+.basmala:not(.m-ar) { font-size: 1.05rem; opacity: 0.85; }
+.verses { list-style: none; margin: 18px 0 0; padding: 0; }
+.t-ar { font-family: var(--quran-font); }
+.t-ar .end { font-size: 0.95em; opacity: 0.8; white-space: nowrap; }
+/* arabic with a small line under each verse */
+.verses.m-ar li { margin: 0 0 28px; }
+.verses.m-ar .t-ar { display: block; font-size: 1.75rem; line-height: 2.15; }
+.verses.m-ar .t-fr, .verses.m-ar .t-en, .verses.m-ar .t-tr, .basmala.m-ar .t-fr, .basmala.m-ar .t-en, .basmala.m-ar .t-tr {
+  display: block; margin-top: 4px; font-size: 0.95rem; line-height: 1.6; opacity: 0.68;
+}
+.t-tr { font-style: italic; }
+/* arabic alone flows as one page */
+.verses.flow { text-align: justify; text-align-last: center; }
+.verses.flow li { display: inline; margin: 0; }
+.verses.flow .t-ar { display: inline; font-size: 1.85rem; line-height: 2.3; }
+/* a translation or the transliteration alone */
+.verses:not(.m-ar) { text-align: start; font-size: 1.08rem; line-height: 1.75; }
+.verses:not(.m-ar) li { margin: 0 0 18px; display: grid; grid-template-columns: 2.2em 1fr; }
+.verses .num { font-size: 0.75rem; opacity: 0.5; padding-top: 0.35em; }
+@media (max-width: 720px) { .modes-label { flex-basis: 100%; text-align: center; margin: 6px 0 -6px; } }

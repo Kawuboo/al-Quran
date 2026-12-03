@@ -1,9 +1,11 @@
 import '@fontsource/amiri/700.css';
 import '@fontsource/marcellus/400.css';
+import '@fontsource/amiri-quran/400.css';
 import './style.css';
 import { createSky } from './scene/sky.js';
 import { hourNow, skyTint } from './time.js';
 import surahs from './data/surahs.json';
+import verses from './data/verses.json';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#sky');
@@ -41,6 +43,7 @@ function show(i) {
   sheet.scrollTop = 0;
   label.hidden = true;
   document.documentElement.classList.add('reading');
+  renderVerses();
   sky?.select(i);
   if (opening) { slideName(wide() ? -sheet.offsetWidth / 2 : 0); $('.close').focus({ preventScroll: true }); }
 }
@@ -65,6 +68,64 @@ addEventListener('keydown', (e) => {
 let pullY = null;
 sheet.addEventListener('touchstart', (e) => { pullY = sheet.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
 sheet.addEventListener('touchmove', (e) => { if (pullY !== null && e.touches[0].clientY - pullY > 90) { pullY = null; hide(); } }, { passive: true });
+
+// ---- verses and reading modes ----
+// verses[s][v] = [arabic, french, english, transliteration], shown exactly as stored.
+const COL = { ar: 0, fr: 1, en: 2, tr: 3 };
+const LANG = { ar: 'ar', fr: 'fr', en: 'en', tr: 'ar-Latn' };
+const mode = { main: 'ar', sub: 'fr' };
+try { Object.assign(mode, JSON.parse(localStorage.getItem('lecture'))); } catch {}
+if (!(mode.main in COL)) mode.main = 'ar';
+if (mode.sub && !(mode.sub in COL && mode.sub !== 'ar')) mode.sub = 'fr';
+const arDigits = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+
+function line(k, text) {
+  const el = document.createElement('span');
+  el.className = `t-${k}`;
+  el.lang = LANG[k];
+  if (k === 'ar') el.dir = 'rtl';
+  el.textContent = text;
+  return el;
+}
+// One verse (or the basmala when num is 0) in the current mode.
+function verseNode(tag, v, num) {
+  const el = document.createElement(tag);
+  if (mode.main === 'ar') {
+    const ar = line('ar', v[0]);
+    if (num) { const end = document.createElement('span'); end.className = 'end'; end.textContent = ` ۝${arDigits(num)}`; ar.append(end); }
+    el.append(ar);
+    if (mode.sub) el.append(line(mode.sub, v[COL[mode.sub]]));
+  } else {
+    if (num) { const n = document.createElement('span'); n.className = 'num'; n.textContent = num; el.append(n); }
+    el.append(line(mode.main, v[COL[mode.main]]));
+  }
+  return el;
+}
+function renderVerses() {
+  if (current < 0) return;
+  const list = $('.verses'), bas = $('.basmala');
+  const flow = mode.main === 'ar' && !mode.sub; // arabic alone flows like a page of the mushaf
+  list.className = `verses m-${mode.main}${flow ? ' flow' : ''}`;
+  list.lang = LANG[mode.main];
+  list.dir = mode.main === 'ar' ? 'rtl' : 'ltr';
+  list.replaceChildren(...verses[current].map((v, j) => verseNode('li', v, j + 1)));
+  // Al-Fatiha's first verse is the basmala itself; At-Tawba has none.
+  bas.replaceChildren(...(current === 0 || current === 8 ? [] : [verseNode('p', verses[0][0], 0)]));
+  bas.className = `basmala m-${mode.main}`;
+  for (const row of document.querySelectorAll('.modes-row')) {
+    for (const b of row.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v === mode[row.dataset.key]);
+  }
+  $('.modes-row.sub').hidden = mode.main !== 'ar';
+}
+for (const row of document.querySelectorAll('.modes-row')) {
+  row.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    mode[row.dataset.key] = b.dataset.v;
+    try { localStorage.setItem('lecture', JSON.stringify(mode)); } catch {}
+    renderVerses();
+  });
+}
 
 // move the Name aside so it stays visible next to the panel (desktop)
 let shift = 0, shiftAnim = 0;

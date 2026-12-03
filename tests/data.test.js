@@ -20,3 +20,21 @@ test('every verse of the full text is present', () => {
   assert.equal(full.reduce((a, s) => a + s.verses.length, 0), 6236);
   full.forEach((s, i) => assert.equal(s.verses.length, surahs[i].verses));
 });
+
+const verses = JSON.parse(readFileSync(new URL('../src/data/verses.json', import.meta.url)));
+const Q = (f) => JSON.parse(readFileSync(new URL(`../node_modules/quran-json/dist/${f}`, import.meta.url)));
+test('every verse is shown exactly as in the source (6236, unchanged)', () => {
+  const ar = Q('quran.json'), fr = Q('quran_fr.json'), en = Q('quran_en.json'), tr = Q('quran_transliteration.json');
+  assert.equal(verses.flat().length, 6236);
+  verses.forEach((s, i) => {
+    assert.equal(s.length, surahs[i].verses);
+    s.forEach((v, j) => {
+      assert.equal(v[0], ar[i].verses[j].text);
+      assert.equal(v[1], fr[i].verses[j].translation);
+      assert.equal(v[2], en[i].verses[j].translation);
+      assert.equal(v[3], tr[i].verses[j].transliteration);
+      // Ta-Ha 20:1 (طه) is written with no marks in the Madani mushaf; every other verse has them.
+      if (i !== 19 || j !== 0) assert.ok(/[\u064B-\u065F\u0670\u06D6-\u06ED]/.test(v[0]), `vowel marks in ${i + 1}:${j + 1}`);
+    });
+  });
+});

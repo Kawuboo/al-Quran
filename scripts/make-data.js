@@ -9,3 +9,15 @@ const list = ar.map((s, i) => ({
 }));
 writeFileSync('src/data/surahs.json', JSON.stringify(list));
 console.log('ok', list.length);
+
+// Every verse, values unchanged: verses[s][v] = [arabic, french, english, transliteration].
+const verses = ar.map((s) => {
+  const f = JSON.parse(readFileSync(`node_modules/quran-json/dist/chapters/fr/${s.id}.json`, 'utf8')).verses;
+  const e = JSON.parse(readFileSync(`node_modules/quran-json/dist/chapters/en/${s.id}.json`, 'utf8')).verses;
+  return f.map((v, i) => {
+    if (e[i].text !== v.text || e[i].transliteration !== v.transliteration) throw new Error(`fr/en disagree at ${s.id}:${v.id}`);
+    return [v.text, v.translation, e[i].translation, v.transliteration];
+  });
+});
+writeFileSync('src/data/verses.json', JSON.stringify(verses));
+console.log('verses', verses.flat().length);

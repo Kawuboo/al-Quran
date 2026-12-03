@@ -27,7 +27,8 @@ export function duneHeight(x, z) {
   // the ground under the Name is a gentle, almost flat pan so the ink stays readable
   // irregular edge so the calm area doesn't read as a circle
   const d = Math.hypot(x, z * 0.85) / NAME_SIZE + (vnoise(x * 0.25 + 9, z * 0.25) - 0.5) * 0.5;
-  const flat = 0.12 + 0.88 * Math.min(1, Math.max(0, (d - 0.4) / 0.75));
+  const k = Math.min(1, Math.max(0, (d - 0.35) / 1.1));
+  const flat = 0.12 + 0.88 * k * k * (3 - 2 * k);
   return h * flat;
 }
 

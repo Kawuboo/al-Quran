@@ -24,13 +24,16 @@ export async function createDesert(canvas, { quality = 'high', still = false } =
   dunesTex.needsUpdate = true;
 
   const mask = await createNameMask(1024);
-  const maskTex = new THREE.CanvasTexture(mask.canvas);
+  const maskTex = new THREE.DataTexture(mask.data, mask.size, mask.size, THREE.RGBAFormat);
   maskTex.minFilter = THREE.LinearMipmapLinearFilter;
+  maskTex.magFilter = THREE.LinearFilter;
   maskTex.generateMipmaps = true;
+  maskTex.needsUpdate = true;
 
   const uniforms = {
     uDunes: { value: dunesTex },
     uMask: { value: maskTex },
+    uMaskTexel: { value: 1 / mask.size },
     uPlane: { value: PLANE },
     uHMax: { value: hMax },
     uTime: { value: 0 },
@@ -59,9 +62,9 @@ export async function createDesert(canvas, { quality = 'high', still = false } =
     const w = canvas.clientWidth, h = canvas.clientHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    // Fit the Name: ≤ 92% of the width and ≤ 62% of the height.
+    // The Name fills the view like a monument: ≤ 98% of the width and ≤ 84% of the height.
     const t = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-    const needH = Math.max(NAME_SIZE / (0.92 * camera.aspect), NAME_SIZE / 0.62);
+    const needH = Math.max(NAME_SIZE / (0.98 * camera.aspect), NAME_SIZE / 0.84);
     const dist = needH / (2 * t);
     camera.position.set(0, dist, 0);
     camera.lookAt(0, 0, 0);

@@ -9,34 +9,49 @@
 </head>
 <body>
   <main>
-    <section class="stage" aria-label="Ciel">
+    <section class="stage">
       <canvas id="sky" aria-hidden="true"></canvas>
-      <h1 class="title">Al Quran</h1>
-      <p class="hint">Touchez une étoile pour découvrir une sourate</p>
+      <h1 class="title" lang="en" dir="ltr">Al Quran</h1>
+      <p class="hint" data-t="hint"></p>
       <p class="label" aria-hidden="true" hidden></p>
-      <p class="fallback" hidden>Votre navigateur ne peut pas afficher le ciel en 3D. Les sourates restent accessibles plus bas.</p>
+      <p class="fallback" data-t="fallback" hidden></p>
+      <button class="open-list" type="button"><span class="open-list-name" data-t="list"></span> <span class="counter"></span></button>
+      <p class="langs">
+        <button type="button" data-lang="fr" lang="fr">FR</button><button type="button" data-lang="ar" lang="ar">عربي</button><button type="button" data-lang="en" lang="en">EN</button>
+      </p>
     </section>
 
-    <aside class="sheet" aria-labelledby="sheet-name" hidden>
-      <button class="close" type="button" aria-label="Fermer">
+    <aside class="panel list" aria-labelledby="list-title" hidden>
+      <button class="close" type="button">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>
+      </button>
+      <h2 class="list-title" id="list-title"><span data-t="list"></span> <span class="counter"></span></h2>
+      <input class="search" type="search" autocomplete="off" spellcheck="false" />
+      <ol class="surahs"></ol>
+      <p class="no-match" data-t="noMatch" hidden></p>
+    </aside>
+
+    <aside class="panel sheet" aria-labelledby="sheet-name" hidden>
+      <button class="close" type="button">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>
       </button>
       <p class="sheet-num"></p>
       <h2 class="sheet-ar" id="sheet-name" lang="ar" dir="rtl"></h2>
-      <p class="sheet-tr"></p>
+      <p class="sheet-tr" lang="ar-Latn"></p>
       <p class="sheet-mean"></p>
       <p class="sheet-meta"><span class="sheet-verses"></span><span class="sheet-place"></span></p>
-      <div class="modes" aria-label="Mode de lecture">
+      <div class="modes" role="group">
         <p class="modes-row" data-key="main">
-          <button type="button" data-v="ar">Arabe</button><button type="button" data-v="fr">Français</button><button type="button" data-v="en">English</button><button type="button" data-v="tr">Phonétique</button>
+          <button type="button" data-v="ar"></button><button type="button" data-v="fr"></button><button type="button" data-v="en"></button><button type="button" data-v="tr"></button>
         </p>
         <p class="modes-row sub" data-key="sub">
-          <span class="modes-label">Sous l’arabe</span><button type="button" data-v="fr">Français</button><button type="button" data-v="en">English</button><button type="button" data-v="tr">Phonétique</button><button type="button" data-v="">Rien</button>
+          <span class="modes-label" data-t="under"></span><button type="button" data-v="fr"></button><button type="button" data-v="en"></button><button type="button" data-v="tr"></button><button type="button" data-v="" data-t="none"></button>
         </p>
       </div>
       <div class="basmala"></div>
       <ol class="verses"></ol>
-      <nav class="sheet-nav" aria-label="Sourates voisines">
+      <p class="read-row"><button class="read-toggle" type="button"></button></p>
+      <nav class="sheet-nav">
         <button class="prev" type="button"><span aria-hidden="true">‹</span> <span class="prev-name"></span></button>
         <button class="next" type="button"><span class="next-name"></span> <span aria-hidden="true">›</span></button>
       </nav>
@@ -44,8 +59,8 @@
   </main>
 
   <footer class="foot">
-    <p class="note">Écrit normalement, le mot الله ne porte aucun point. Les 114 étoiles sont un choix artistique : une pour chacune des 114 sourates, placées dans l’ordre du mushaf.</p>
-    <p class="credits">Texte, translittération et traductions : paquet <a href="https://github.com/risan/quran-json">quran-json</a> de Risan Bagja Pradana (CC BY-SA 4.0), texte uthmani de <a href="https://quranenc.com">QuranEnc</a>, translittération et traductions de <a href="https://tanzil.net">Tanzil</a>. Classement La Mecque / Médine selon Tanzil. Polices Amiri et Marcellus (SIL Open Font License). Rendu 3D avec three.js (MIT).</p>
+    <p class="note" data-t="note"></p>
+    <p class="credits" data-t="credits" data-html></p>
   </footer>
   <script type="module" src="/src/main.js"></script>
 </body>

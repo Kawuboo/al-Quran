@@ -4,77 +4,205 @@ import '@fontsource/amiri-quran/400.css';
 import './style.css';
 import { createSky } from './scene/sky.js';
 import { hourNow, skyTint } from './time.js';
+import { T, matches } from './i18n.js';
 import surahs from './data/surahs.json';
 import verses from './data/verses.json';
 
-const $ = (s) => document.querySelector(s);
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+const root = document.documentElement;
 const canvas = $('#sky');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const weak = (navigator.hardwareConcurrency || 4) <= 2 || (navigator.deviceMemory || 4) <= 2;
 const canHover = matchMedia('(hover: hover)').matches;
 const wide = () => matchMedia('(min-width: 721px)').matches;
-if (reduced) document.documentElement.classList.add('still');
+if (reduced) root.classList.add('still');
 
-const PLACE = { meccan: 'Révélée à La Mecque', medinan: 'Révélée à Médine' };
+// Small saved preferences; the page works the same when storage is blocked.
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
 let sky = null;
 let current = -1;
+// first visit: Arabic or English browsers get their language, everyone else French
+const guess = { ar: 'ar', en: 'en' }[(navigator.language || '').slice(0, 2)] || 'fr';
+let lang = ['fr', 'en', 'ar'].includes(load('langue')) ? load('langue') : guess;
+let t = T[lang];
+const saved = load('lues', []);
+const read = new Set((Array.isArray(saved) ? saved : []).filter((n) => Number.isInteger(n) && n >= 1 && n <= 114));
 
-// ---- reading panel ----
 const sheet = $('.sheet');
+const list = $('.list');
 const label = $('.label');
-function show(i) {
-  current = i;
+
+// ---- language ----
+function setLang(l) {
+  lang = l; t = T[l]; save('langue', l);
+  root.lang = l;
+  root.dir = l === 'ar' ? 'rtl' : 'ltr';
+  for (const el of $$('[data-t]')) {
+    if (el.hasAttribute('data-html')) el.innerHTML = t[el.dataset.t]; // our own fixed strings (links in the credits)
+    else el.textContent = t[el.dataset.t];
+  }
+  for (const b of $$('.langs button')) b.setAttribute('aria-pressed', b.dataset.lang === l);
+  for (const b of $$('.modes button[data-v]')) if (b.dataset.v) b.textContent = t.modes[b.dataset.v];
+  $('.modes').setAttribute('aria-label', t.modesLabel);
+  $('.sheet-nav').setAttribute('aria-label', t.around);
+  for (const c of $$('.close')) c.setAttribute('aria-label', t.close);
+  $('.search').placeholder = t.search;
+  $('.search').setAttribute('aria-label', t.search);
+  updateCount();
+  renderList();
+  if (current >= 0) { fillSheet(current); if (wide()) slideName(sideShift(sheet)); }
+  else if (!list.hidden && wide()) slideName(sideShift(list));
+}
+$('.langs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setLang(b.dataset.lang); });
+
+// ---- reading progress: read surahs turn gold ----
+function updateCount() {
+  for (const c of $$('.counter')) c.textContent = t.counter(read.size);
+  $('.open-list').setAttribute('aria-label', t.counterLabel(read.size));
+}
+function setRead(n, on) {
+  if (on) read.add(n); else read.delete(n);
+  save('lues', [...read].sort((a, b) => a - b));
+  sky?.setRead(read);
+  updateCount();
+  renderList();
+  if (current === n - 1) fillReadToggle();
+}
+function fillReadToggle() {
+  const n = current + 1, b = $('.read-toggle');
+  b.textContent = read.has(n) ? t.unmark : t.markRead;
+  b.classList.toggle('done', read.has(n));
+}
+$('.read-toggle').addEventListener('click', () => setRead(current + 1, !read.has(current + 1)));
+// A surah counts as read once its last verse has been on screen and it has been open a few seconds.
+let openedAt = 0, readTimer = 0;
+new IntersectionObserver(([e]) => {
+  clearTimeout(readTimer);
+  if (!e.isIntersecting || current < 0 || read.has(current + 1)) return;
+  const n = current + 1;
+  readTimer = setTimeout(() => current === n - 1 && setRead(n, true), Math.max(1500, 5000 - (performance.now() - openedAt)));
+}, { root: sheet }).observe($('.read-row'));
+
+// ---- the list of surahs, with search ----
+function renderList() {
+  const q = $('.search').value;
+  const items = surahs.filter((s) => matches(s, q)).map((s) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.i = s.n - 1;
+    b.className = read.has(s.n) ? 'is-read' : '';
+    const num = document.createElement('span'); num.className = 'li-num'; num.textContent = t.num(s.n);
+    const tr = document.createElement('span'); tr.className = 'li-tr'; tr.lang = 'ar-Latn'; tr.textContent = s.translit;
+    const mean = document.createElement('span'); mean.className = 'li-mean'; mean.textContent = t.meaning ? s[t.meaning] : '';
+    const ar = document.createElement('span'); ar.className = 'li-ar'; ar.lang = 'ar'; ar.dir = 'rtl'; ar.textContent = s.name;
+    b.append(num, tr, mean, ar);
+    li.append(b);
+    return li;
+  });
+  $('.surahs').replaceChildren(...items);
+  $('.no-match').hidden = items.length > 0;
+}
+$('.search').addEventListener('input', renderList);
+$('.surahs').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  closeList(false);
+  show(Number(b.dataset.i));
+});
+function openList() {
+  hide(false);
+  list.hidden = false;
+  list.scrollTop = 0;
+  root.classList.add('reading');
+  label.hidden = true;
+  if (wide()) slideName(sideShift(list));
+  if (canHover) $('.search').focus({ preventScroll: true });
+}
+function closeList(slideBack = true) {
+  if (list.hidden) return;
+  list.hidden = true;
+  root.classList.remove('reading');
+  if (slideBack) slideName(0);
+}
+$('.open-list').addEventListener('click', openList);
+$('.close', list).addEventListener('click', () => closeList());
+
+// ---- the surah sheet ----
+// The sheet sits at the end of the reading direction (right in French/English, left in Arabic),
+// the list at the start. The Name slides away from whichever panel is open.
+function sideShift(panel) {
+  const panelOnRight = (panel === sheet) !== (root.dir === 'rtl');
+  return (panelOnRight ? -1 : 1) * panel.offsetWidth / 2;
+}
+function fillSheet(i) {
   const s = surahs[i];
-  $('.sheet-num').textContent = `Sourate ${s.n}`;
+  $('.sheet-num').textContent = t.surah(s.n);
   $('.sheet-ar').textContent = s.name;
   $('.sheet-tr').textContent = s.translit;
-  $('.sheet-mean').textContent = s.fr;
-  $('.sheet-verses').textContent = `${s.verses} versets`;
-  $('.sheet-place').textContent = PLACE[s.type];
+  $('.sheet-mean').textContent = t.meaning ? s[t.meaning] : '';
+  $('.sheet-verses').textContent = t.verses(s.verses);
+  $('.sheet-place').textContent = t[s.type];
   const prev = surahs[i - 1], next = surahs[i + 1];
   $('.prev').disabled = !prev;
   $('.next').disabled = !next;
   $('.prev-name').textContent = prev ? prev.translit : '';
   $('.next-name').textContent = next ? next.translit : '';
-  $('.prev').setAttribute('aria-label', prev ? `Sourate précédente : ${prev.translit}` : '');
-  $('.next').setAttribute('aria-label', next ? `Sourate suivante : ${next.translit}` : '');
+  $('.prev').setAttribute('aria-label', prev ? t.prev(prev.translit) : '');
+  $('.next').setAttribute('aria-label', next ? t.next(next.translit) : '');
+  fillReadToggle();
+}
+function show(i) {
+  current = i;
+  openedAt = performance.now();
+  fillSheet(i);
   const opening = sheet.hidden;
   sheet.hidden = false;
   sheet.scrollTop = 0;
   label.hidden = true;
-  document.documentElement.classList.add('reading');
+  root.classList.add('reading');
   renderVerses();
   sky?.select(i);
-  if (opening) { slideName(wide() ? -sheet.offsetWidth / 2 : 0); $('.close').focus({ preventScroll: true }); }
+  if (opening) { slideName(wide() ? sideShift(sheet) : 0); $('.close', sheet).focus({ preventScroll: true }); }
 }
-function hide() {
+function hide(slideBack = true) {
   if (sheet.hidden) return;
   sheet.hidden = true;
-  document.documentElement.classList.remove('reading');
+  root.classList.remove('reading');
   current = -1;
+  clearTimeout(readTimer);
   sky?.select(-1);
-  slideName(0);
+  if (slideBack) slideName(0);
 }
-$('.close').addEventListener('click', hide);
+$('.close', sheet).addEventListener('click', () => hide());
 $('.prev').addEventListener('click', () => current > 0 && show(current - 1));
 $('.next').addEventListener('click', () => current < 113 && show(current + 1));
 addEventListener('keydown', (e) => {
-  if (sheet.hidden) return;
-  if (e.key === 'Escape') hide();
-  if (e.key === 'ArrowLeft') $('.next').click();   // reading goes right to left: left = further on
-  if (e.key === 'ArrowRight') $('.prev').click();
+  if (e.key === 'Escape') { hide(); closeList(); return; }
+  if (sheet.hidden || e.target.closest('input')) return;
+  // the arrow keys follow the buttons on screen, which swap sides in Arabic
+  const rtl = root.dir === 'rtl';
+  if (e.key === 'ArrowLeft') (rtl ? $('.next') : $('.prev')).click();
+  if (e.key === 'ArrowRight') (rtl ? $('.prev') : $('.next')).click();
 });
-// phone: pull the panel down to close it
-let pullY = null;
-sheet.addEventListener('touchstart', (e) => { pullY = sheet.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
-sheet.addEventListener('touchmove', (e) => { if (pullY !== null && e.touches[0].clientY - pullY > 90) { pullY = null; hide(); } }, { passive: true });
+// phone: pull a panel down to close it
+for (const panel of [sheet, list]) {
+  let pullY = null;
+  panel.addEventListener('touchstart', (e) => { pullY = panel.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+  panel.addEventListener('touchmove', (e) => {
+    if (pullY === null || e.touches[0].clientY - pullY <= 90) return;
+    pullY = null;
+    if (panel === sheet) hide(); else closeList();
+  }, { passive: true });
+}
 
 // ---- verses and reading modes ----
 // verses[s][v] = [arabic, french, english, transliteration], shown exactly as stored.
 const COL = { ar: 0, fr: 1, en: 2, tr: 3 };
 const LANG = { ar: 'ar', fr: 'fr', en: 'en', tr: 'ar-Latn' };
-const mode = { main: 'ar', sub: 'fr' };
-try { Object.assign(mode, JSON.parse(localStorage.getItem('lecture'))); } catch {}
+const mode = { main: 'ar', sub: 'fr', ...load('lecture', {}) };
 if (!(mode.main in COL)) mode.main = 'ar';
 if (mode.sub && !(mode.sub in COL && mode.sub !== 'ar')) mode.sub = 'fr';
 const arDigits = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
@@ -83,7 +211,7 @@ function line(k, text) {
   const el = document.createElement('span');
   el.className = `t-${k}`;
   el.lang = LANG[k];
-  if (k === 'ar') el.dir = 'rtl';
+  el.dir = k === 'ar' ? 'rtl' : 'ltr';
   el.textContent = text;
   return el;
 }
@@ -103,31 +231,31 @@ function verseNode(tag, v, num) {
 }
 function renderVerses() {
   if (current < 0) return;
-  const list = $('.verses'), bas = $('.basmala');
+  const ol = $('.verses'), bas = $('.basmala');
   const flow = mode.main === 'ar' && !mode.sub; // arabic alone flows like a page of the mushaf
-  list.className = `verses m-${mode.main}${flow ? ' flow' : ''}`;
-  list.lang = LANG[mode.main];
-  list.dir = mode.main === 'ar' ? 'rtl' : 'ltr';
-  list.replaceChildren(...verses[current].map((v, j) => verseNode('li', v, j + 1)));
+  ol.className = `verses m-${mode.main}${flow ? ' flow' : ''}`;
+  ol.lang = LANG[mode.main];
+  ol.dir = mode.main === 'ar' ? 'rtl' : 'ltr';
+  ol.replaceChildren(...verses[current].map((v, j) => verseNode('li', v, j + 1)));
   // Al-Fatiha's first verse is the basmala itself; At-Tawba has none.
   bas.replaceChildren(...(current === 0 || current === 8 ? [] : [verseNode('p', verses[0][0], 0)]));
   bas.className = `basmala m-${mode.main}`;
-  for (const row of document.querySelectorAll('.modes-row')) {
-    for (const b of row.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v === mode[row.dataset.key]);
+  for (const row of $$('.modes-row')) {
+    for (const b of $$('button', row)) b.setAttribute('aria-pressed', b.dataset.v === mode[row.dataset.key]);
   }
   $('.modes-row.sub').hidden = mode.main !== 'ar';
 }
-for (const row of document.querySelectorAll('.modes-row')) {
+for (const row of $$('.modes-row')) {
   row.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     mode[row.dataset.key] = b.dataset.v;
-    try { localStorage.setItem('lecture', JSON.stringify(mode)); } catch {}
+    save('lecture', mode);
     renderVerses();
   });
 }
 
-// move the Name aside so it stays visible next to the panel (desktop)
+// move the Name aside so it stays visible next to an open panel (desktop)
 let shift = 0, shiftAnim = 0;
 function slideName(target) {
   if (!sky) return;
@@ -147,10 +275,10 @@ function showLabel(i) {
   sky.hover(i);
   if (i < 0) { label.hidden = true; return; }
   const p = sky.screenPos(i), s = surahs[i];
-  label.innerHTML = '';
-  label.append(`${s.n}  ${s.translit}`);
+  label.replaceChildren(`${t.num(s.n)}  ${s.translit}`);
   const ar = document.createElement('span'); ar.className = 'ar'; ar.lang = 'ar'; ar.textContent = s.name;
   label.append(ar);
+  label.classList.toggle('is-read', read.has(s.n));
   label.style.left = `${p.x}px`;
   label.style.top = `${p.y}px`;
   label.hidden = false;
@@ -159,8 +287,13 @@ function showLabel(i) {
 // the arrows in the panel then step to its neighbours.
 const reach = () => (canHover ? 26 : 44);
 let down = null;
-canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; if (!canHover) showLabel(sky.pick(e.offsetX, e.offsetY, reach())); });
-canvas.addEventListener('pointermove', (e) => { if (sky && (canHover || down)) showLabel(sky.pick(e.offsetX, e.offsetY, reach())); });
+canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; if (sky && !canHover) showLabel(sky.pick(e.offsetX, e.offsetY, reach())); });
+canvas.addEventListener('pointermove', (e) => {
+  if (!sky) return;
+  const i = sky.pick(e.offsetX, e.offsetY, reach());
+  canvas.style.cursor = i >= 0 ? 'pointer' : 'default';
+  if (canHover || down) showLabel(i);
+});
 canvas.addEventListener('pointerleave', () => sky && showLabel(-1));
 canvas.addEventListener('pointercancel', () => { down = null; sky && showLabel(-1); });
 canvas.addEventListener('pointerup', (e) => {
@@ -169,17 +302,17 @@ canvas.addEventListener('pointerup', (e) => {
   down = null;
   const i = sky.pick(e.offsetX, e.offsetY, reach());
   if (!canHover) showLabel(-1);
-  if (moved < 12 && i >= 0) show(i);
-  else if (moved < 12 && !sheet.hidden) hide();
+  if (moved >= 12) return;
+  if (i >= 0) { closeList(false); show(i); } else { hide(); closeList(); }
 });
-canvas.style.cursor = 'default';
-canvas.addEventListener('pointermove', (e) => { if (sky) canvas.style.cursor = sky.pick(e.offsetX, e.offsetY, reach()) >= 0 ? 'pointer' : 'default'; });
 
 // ---- start ----
+setLang(lang);
 createSky(canvas, { still: reduced, quality: weak ? 'low' : 'high' })
   .then((s) => {
     sky = s;
     canvas.classList.add('ready');
+    sky.setRead(read);
     const tint = () => sky.setTint(skyTint(hourNow(location.search)));
     tint();
     setInterval(tint, 60_000);

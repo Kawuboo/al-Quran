@@ -207,14 +207,16 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
   starGeo.setAttribute('mag', new THREE.Float32BufferAttribute(starMag, 1));
   starGeo.setAttribute('idx', new THREE.Float32BufferAttribute(starIdx, 1));
+  const readAttr = new THREE.Float32BufferAttribute(new Float32Array(stars.length), 1); // 1 = surah read: gold
+  starGeo.setAttribute('read', readAttr);
   const points = new THREE.Points(starGeo, new THREE.ShaderMaterial({
     uniforms: starUniforms, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `
-      attribute float mag; attribute float idx;
+      attribute float mag; attribute float idx; attribute float read;
       uniform float uTime, uLit, uPx, uScale, uMotion, uSel, uHover;
-      varying float vMag, vOn, vTw, vSel;
+      varying float vMag, vOn, vTw, vSel, vRead;
       void main() {
-        vMag = mag;
+        vMag = mag; vRead = read;
         vSel = max(step(abs(idx - uSel), 0.1), 0.6 * step(abs(idx - uHover), 0.1));
         float since = uLit - idx;                  // seconds-ish since this star lit, in star units
         vOn = clamp(since, 0.0, 1.0) * (1.0 + 1.2 * exp(-max(since, 0.0) * 2.5) * step(0.0, since)); // a little flash when it lights
@@ -223,7 +225,7 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
         gl_PointSize = uPx * uScale * (12.0 + 52.0 * mag) * (1.0 + 1.4 * vSel);
       }`,
     fragmentShader: /* glsl */ `
-      varying float vMag, vOn, vTw, vSel;
+      varying float vMag, vOn, vTw, vSel, vRead;
       uniform float uTime;
       void main() {
         vec2 d = gl_PointCoord - 0.5;
@@ -235,7 +237,7 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
         // the chosen star: brighter, with a slow breathing ring
         float ring = exp(-pow((r - 0.36 - 0.03 * sin(uTime * 2.0)) * 30.0, 2.0)) * 0.5 * vSel;
         a = a * (1.0 + 0.6 * vSel) + ring;
-        gl_FragColor = vec4(vec3(0.92, 0.95, 1.0) * a, 1.0);
+        gl_FragColor = vec4(mix(vec3(0.92, 0.95, 1.0), vec3(1.0, 0.78, 0.38), vRead) * a, 1.0);
       }`,
   }));
   points.renderOrder = 3;
@@ -297,6 +299,8 @@ export async function createSky(canvas, { still = false, quality = 'high' } = {}
     },
     select(i) { starUniforms.uSel.value = i; render(); },
     hover(i) { starUniforms.uHover.value = i; render(); },
+    // read: Set of surah numbers already read
+    setRead(read) { stars.forEach((s, i) => { readAttr.array[i] = read.has(s.n) ? 1 : 0; }); readAttr.needsUpdate = true; render(); },
     setShift(px) { shiftPx = px; resize(); },
     setTint({ top, bottom }) { bgUniforms.uTop.value.setRGB(...top, THREE.SRGBColorSpace); bgUniforms.uBottom.value.setRGB(...bottom, THREE.SRGBColorSpace); render(); },
   };

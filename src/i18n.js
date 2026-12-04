@@ -10,7 +10,7 @@ const CREDITS = {
 export const T = {
   fr: {
     sound: 'Ambiance de nuit',
-    hint: 'Touchez une étoile pour découvrir une sourate',
+    hint: 'Touchez une étoile pour découvrir une sourate · zoomez pour lire les noms',
     fallback: 'Votre navigateur ne peut pas afficher le ciel en 3D. Ouvrez la liste des sourates en bas de l’écran.',
     surah: (n) => `Sourate ${n}`,
     verses: (n) => `${n} versets`,
@@ -26,7 +26,7 @@ export const T = {
   },
   en: {
     sound: 'Night ambience',
-    hint: 'Touch a star to discover a surah',
+    hint: 'Touch a star to discover a surah · zoom in to read the names',
     fallback: 'Your browser cannot show the 3D sky. Open the list of surahs at the bottom of the screen.',
     surah: (n) => `Surah ${n}`,
     verses: (n) => `${n} verses`,
@@ -42,7 +42,7 @@ export const T = {
   },
   ar: {
     sound: 'أجواء الليل',
-    hint: 'المس نجمة لتكتشف سورة',
+    hint: 'المس نجمة لتكتشف سورة · كبّر لترى الأسماء',
     fallback: 'لا يستطيع متصفحك عرض السماء ثلاثية الأبعاد. افتح قائمة السور أسفل الشاشة.',
     surah: (n) => `السورة ${arDigits(n)}`,
     verses: (n) => `عدد الآيات: ${arDigits(n)}`,

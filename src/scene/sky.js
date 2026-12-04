@@ -277,6 +277,9 @@ export async function createSky(canvas, { still = false, calm = false, quality =
   const drift = { x: 0, y: 0, tx: 0, ty: 0 };
   let worldPerPx = 0.01;
   let zoom = 1, zoomTo = 1, pulseAt = -1e9;
+  // the visitor's own zoom and pan (world units), on top of the gentle zoom toward a chosen star
+  const view = { z: 1, x: 0, y: 0 };
+  const MAX_ZOOM = 6;
 
   let shiftPx = 0;
   function resize() {
@@ -320,12 +323,29 @@ export async function createSky(canvas, { still = false, calm = false, quality =
     bgUniforms.uDrift.value.set(drift.x * -6, drift.y * 6);
     for (const [obj, depth] of layers) obj.position.set(drift.x * -16 * depth * worldPerPx, drift.y * 16 * depth * worldPerPx, 0);
     zoom += (zoomTo - zoom) * 0.05;
-    if (Math.abs(camera.zoom - zoom) > 1e-4) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
+    applyView();
     pulseUniforms.uAge.value = (now - pulseAt) / 1000;
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
   if (!still) requestAnimationFrame(frame);
+
+  function applyView() {
+    const z = zoom * view.z;
+    if (Math.abs(camera.zoom - z) > 1e-5 || camera.position.x !== view.x || camera.position.y !== view.y) {
+      camera.zoom = z;
+      camera.position.set(view.x, view.y, 0);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+    }
+  }
+  const clampView = () => {
+    view.z = Math.min(MAX_ZOOM, Math.max(1, view.z));
+    const lim = (S / 2) * (1 - 1 / view.z) + 0.001; // never wander off the Name
+    view.x = Math.min(lim, Math.max(-lim, view.x));
+    view.y = Math.min(lim, Math.max(-lim, view.y));
+  };
+  const toWorldAt = (sx, sy) => new THREE.Vector3((sx / canvas.clientWidth) * 2 - 1, 1 - (sy / canvas.clientHeight) * 2, 0).unproject(camera);
 
   const v = new THREE.Vector3();
   // CSS-pixel position of star i on the canvas
@@ -336,6 +356,20 @@ export async function createSky(canvas, { still = false, calm = false, quality =
 
   return {
     stars, screenPos,
+    // zoom by factor f around the screen point (sx, sy), which stays under the finger or cursor
+    zoomAt(f, sx, sy) {
+      const before = toWorldAt(sx, sy);
+      view.z *= f; clampView(); applyView();
+      const after = toWorldAt(sx, sy);
+      view.x += before.x - after.x; view.y += before.y - after.y;
+      clampView(); applyView(); render();
+    },
+    panBy(dx, dy) {
+      const k = worldPerPx / camera.zoom;
+      view.x -= dx * k; view.y += dy * k;
+      clampView(); applyView(); render();
+    },
+    get zoomLevel() { return view.z; },
     // nearest star to (x, y) within maxPx, or -1
     pick(x, y, maxPx) {
       let best = -1, bd = maxPx;

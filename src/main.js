@@ -55,6 +55,7 @@ function setLang(l) {
   $('.search').setAttribute('aria-label', t.search);
   updateCount();
   renderList();
+  fillNames();
   if (current >= 0) { fillSheet(current); if (wide()) slideName(sideShift(sheet)); }
   else if (!list.hidden && wide()) slideName(sideShift(list));
 }
@@ -79,6 +80,7 @@ function setRead(n, on) {
   sky?.setRead(read);
   updateCount();
   renderList();
+  fillNames();
   if (current === n - 1) fillReadToggle();
 }
 function fillReadToggle() {
@@ -297,20 +299,49 @@ function showLabel(i) {
   label.hidden = false;
 }
 // The stars are close together on a phone, so a touch picks the nearest star in a generous radius;
-// the arrows in the panel then step to its neighbours.
+// zooming in spreads them apart, and the arrows in the panel step to neighbours.
 const reach = () => (canHover ? 26 : 44);
-let down = null;
-canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; if (sky && !canHover) showLabel(sky.pick(e.offsetX, e.offsetY, reach())); });
+const fingers = new Map(); // active pointers on the sky, for pinch-to-zoom
+let down = null, pinch = 0;
+const spread = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+// once zoomed in, one finger moves around the Name instead of scrolling the page
+const syncTouch = () => { canvas.style.touchAction = sky && sky.zoomLevel > 1.01 ? 'none' : 'pan-y'; };
+
+canvas.addEventListener('pointerdown', (e) => {
+  fingers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  if (fingers.size === 2) { pinch = spread().d; down = null; sky && showLabel(-1); return; }
+  down = { x: e.clientX, y: e.clientY, lx: e.offsetX, ly: e.offsetY };
+  if (sky && !canHover) showLabel(sky.pick(e.offsetX, e.offsetY, reach()));
+});
 canvas.addEventListener('pointermove', (e) => {
   if (!sky) return;
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  if (pinch && fingers.size === 2) {
+    const g = spread();
+    sky.zoomAt(g.d / pinch, g.x, g.y);
+    pinch = g.d;
+    syncTouch();
+    return;
+  }
+  // drag to move around once zoomed in
+  if (down && sky.zoomLevel > 1.01 && Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 12) {
+    sky.panBy(e.offsetX - down.lx, e.offsetY - down.ly);
+    down.lx = e.offsetX; down.ly = e.offsetY;
+    canvas.style.cursor = 'grabbing';
+    showLabel(-1);
+    return;
+  }
   const i = sky.pick(e.offsetX, e.offsetY, reach());
-  canvas.style.cursor = i >= 0 ? 'pointer' : 'default';
+  canvas.style.cursor = i >= 0 ? 'pointer' : sky.zoomLevel > 1.01 ? 'grab' : 'default';
   if (canHover || down) showLabel(i);
 });
-canvas.addEventListener('pointerleave', () => sky && showLabel(-1));
-canvas.addEventListener('pointercancel', () => { down = null; sky && showLabel(-1); });
+const lift = (e) => { fingers.delete(e.pointerId); if (fingers.size < 2) pinch = 0; };
+canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') sky && showLabel(-1); });
+canvas.addEventListener('pointercancel', (e) => { lift(e); down = null; sky && showLabel(-1); });
 canvas.addEventListener('pointerup', (e) => {
-  if (!sky || !down) return;
+  const wasPinch = fingers.size === 2 || pinch;
+  lift(e);
+  if (!sky || !down || wasPinch) { down = null; return; }
   const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
   down = null;
   const i = sky.pick(e.offsetX, e.offsetY, reach());
@@ -318,6 +349,57 @@ canvas.addEventListener('pointerup', (e) => {
   if (moved >= 12) return;
   if (i >= 0) { closeList(false); show(i); } else { hide(); closeList(); }
 });
+// mouse wheel or trackpad pinch zooms; zoomed all the way out, the wheel scrolls the page again
+canvas.addEventListener('wheel', (e) => {
+  if (!sky || (sky.zoomLevel <= 1.001 && e.deltaY > 0)) return;
+  e.preventDefault();
+  sky.zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.offsetX, e.offsetY);
+  showLabel(-1);
+  syncTouch();
+}, { passive: false });
+// double click or double tap: zoom in there, or back out when already close
+canvas.addEventListener('dblclick', (e) => {
+  if (!sky) return;
+  sky.zoomAt(sky.zoomLevel >= 3 ? 1 / sky.zoomLevel : 2.2, e.offsetX, e.offsetY);
+  syncTouch();
+});
+
+// ---- names beside the stars once zoomed in ----
+const names = $('.names');
+const tags = surahs.map((s, i) => {
+  const el = document.createElement('span');
+  el.dataset.i = i;
+  names.append(el);
+  return el;
+});
+function fillNames() {
+  tags.forEach((el, i) => { el.textContent = `${t.num(surahs[i].n)} ${surahs[i].translit}`; el.classList.toggle('is-read', read.has(i + 1)); });
+}
+names.addEventListener('click', (e) => { const el = e.target.closest('span'); if (el) { closeList(false); show(Number(el.dataset.i)); } });
+// biggest surahs claim their place first; a name that would overlap another stays hidden until you zoom closer
+const byMag = surahs.map((_, i) => i).sort((a, b) => surahs[b].verses - surahs[a].verses);
+function placeNames() {
+  requestAnimationFrame(placeNames);
+  if (!sky) return;
+  const fade = Math.min(1, Math.max(0, (sky.zoomLevel - 1.6) / 0.6));
+  names.style.opacity = fade;
+  names.hidden = fade === 0;
+  if (!fade) return;
+  const rtl = root.dir === 'rtl', W = canvas.clientWidth, H = canvas.clientHeight, taken = [];
+  for (const i of byMag) {
+    const el = tags[i], p = sky.screenPos(i);
+    const w = el.textContent.length * 6.4 + 6, h = 16;
+    const x = rtl ? p.x - 9 - w : p.x + 9, y = p.y - h / 2;
+    // keep clear of the title at the top and the buttons at the bottom
+    const free = x > 0 && y > 60 && x + w < W && y + h < H - 64 && i !== current
+      && !taken.some((r) => x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y);
+    el.hidden = !free;
+    if (!free) continue;
+    taken.push({ x, y, w, h });
+    el.style.transform = `translate(${x}px, ${y}px)`;
+  }
+}
+requestAnimationFrame(placeNames);
 
 // ---- the sky leans toward the mouse, or toward the tilt of the phone ----
 if (!reduced) {

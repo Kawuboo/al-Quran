@@ -220,3 +220,15 @@ body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
 [dir=rtl] .surahs button:hover { transform: translateX(-4px); }
 .still .fresh *, .still .verses li { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .surahs button:hover { transform: none; } }
+
+/* names beside the stars, once zoomed in */
+.names { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.names span {
+  position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: auto; cursor: pointer;
+  font-size: 11px; line-height: 16px; letter-spacing: 0.02em; color: var(--star); opacity: 0.78;
+  text-shadow: 0 0 6px var(--night), 0 0 2px var(--night);
+}
+.names span:hover { opacity: 1; }
+.names span.is-read { color: var(--gold); }
+.names span[hidden] { display: none; }
+.reading .names { visibility: hidden; }

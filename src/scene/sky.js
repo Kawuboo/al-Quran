@@ -56,7 +56,7 @@ void main() {
   vec3 col = mix(uBottom, uTop, smoothstep(0.0, 1.0, uv.y));
 
   // Milky Way: a soft diagonal band with darker dust lanes
-  vec2 q = p / 900.0;
+  vec2 q = p / 900.0 + vec2(uTime * 0.0035, uTime * 0.0012);   // the Milky Way drifts
   float across = dot(q, normalize(vec2(0.55, -1.0))) + 0.35 + 0.18 * (fbm(q * 2.0) - 0.5);
   float band = exp(-across * across * 16.0);
   float cloud = pow(fbm(q * 6.0 + 3.0), 1.5);
@@ -65,18 +65,19 @@ void main() {
   col += milky;
 
   // faint distant nebulae
-  float neb = fbm(p / 420.0 + 5.0);
+  float neb = fbm(p / 420.0 + 5.0 + vec2(-uTime * 0.012, uTime * 0.005));   // clouds drift slowly
   col += vec3(0.3, 0.12, 0.5) * pow(neb, 4.0) * 0.45;
-  col += vec3(0.05, 0.25, 0.35) * pow(fbm(p / 300.0 + 21.0), 5.0) * 0.6;
+  col += vec3(0.05, 0.25, 0.35) * pow(fbm(p / 300.0 + 21.0 + vec2(uTime * 0.01, -uTime * 0.004)), 5.0) * 0.6;
 
   // star field, denser inside the Milky Way
   float stars = starLayer(p, 9.0, 0.06 + 0.25 * band, uTime) * 0.6
               + starLayer(p + 31.0, 23.0, 0.35, uTime * 0.8)
-              + starLayer(p + 77.0, 61.0, 0.5, uTime * 0.6) * 1.4;
+              + starLayer(p + 77.0, 61.0, 0.5, uTime * 0.6) * 1.4
+              + starLayer(frag + 151.0 - vec2(uTime * 7.0, uTime * 2.5), 47.0, 0.22, uTime * 1.3) * 1.1;
   col += vec3(0.85, 0.9, 1.0) * stars;
 
   // a shooting star every ~13 s, lasting under a second
-  float period = 13.0;
+  float period = 7.0;
   float k = floor(uTime / period), lt = uTime - k * period;
   if (uShoot > 0.5 && lt < 0.9) {
     vec2 a = vec2(hash(vec2(k, 1.0)), 0.55 + 0.4 * hash(vec2(k, 2.0))) * uRes / uPx;
@@ -115,7 +116,7 @@ void main() {
 }`;
 
 // calm: for visitors who ask the system to reduce motion. Stars still light up, twinkle and glow,
-// but nothing travels across the screen: no spin, no shooting stars, no parallax, no zoom.
+// and the sky keeps drifting gently; only the parallax and the zoom stop.
 export async function createSky(canvas, { still = false, calm = false, quality = 'high' } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : 1.5));
@@ -125,7 +126,7 @@ export async function createSky(canvas, { still = false, calm = false, quality =
   // 1. background (screen-space)
   const bgUniforms = {
     uRes: { value: new THREE.Vector2() }, uTime: { value: 0 }, uSpin: { value: 0 }, uPx: { value: 1 },
-    uMotion: { value: still ? 0 : 1 }, uShoot: { value: still || calm ? 0 : 1 },
+    uMotion: { value: still ? 0 : 1 }, uShoot: { value: still ? 0 : 1 },
     uTop: { value: new THREE.Color('#0a1230') }, uBottom: { value: new THREE.Color('#020309') },
     uDrift: { value: new THREE.Vector2() },
   };
@@ -304,7 +305,7 @@ export async function createSky(canvas, { still = false, calm = false, quality =
   function frame(now) {
     const t = (now - t0) / 1000;
     bgUniforms.uTime.value = t;
-    bgUniforms.uSpin.value = calm ? 0 : t * 0.0035;
+    bgUniforms.uSpin.value = t * 0.0035;
     glowUniforms.uTime.value = t;
     // opening: stars light one by one in mushaf order, lines follow, then the glow rises
     starUniforms.uLit.value = (t / (INTRO_SECONDS - 0.8)) * 114;

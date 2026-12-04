@@ -52,6 +52,8 @@ void main() {
   vec2 pole = vec2(-0.4, 1.6) * uRes / uPx;
   float c = cos(uSpin), s = sin(uSpin);
   vec2 p = mat2(c, -s, s, c) * (frag - pole) + pole;
+  // nearer stars turn the same way, a little faster: depth without conflicting motion
+  float c2 = cos(uSpin * 1.5), s2 = sin(uSpin * 1.5);
 
   vec3 col = mix(uBottom, uTop, smoothstep(0.0, 1.0, uv.y));
 
@@ -73,7 +75,7 @@ void main() {
   float stars = starLayer(p, 9.0, 0.06 + 0.25 * band, uTime) * 0.6
               + starLayer(p + 31.0, 23.0, 0.35, uTime * 0.8)
               + starLayer(p + 77.0, 61.0, 0.5, uTime * 0.6) * 1.4
-              + starLayer(frag + 151.0 - vec2(uTime * 7.0, uTime * 2.5), 47.0, 0.22, uTime * 1.3) * 1.1;
+              + starLayer(mat2(c2, -s2, s2, c2) * (frag - pole) + pole + 151.0, 47.0, 0.22, uTime * 1.3) * 1.1;
   col += vec3(0.85, 0.9, 1.0) * stars;
 
   // a shooting star every ~13 s, lasting under a second
@@ -305,7 +307,7 @@ export async function createSky(canvas, { still = false, calm = false, quality =
   function frame(now) {
     const t = (now - t0) / 1000;
     bgUniforms.uTime.value = t;
-    bgUniforms.uSpin.value = t * 0.0035;
+    bgUniforms.uSpin.value = t * 0.0012; // slow on purpose: faster rotation can cause headaches
     glowUniforms.uTime.value = t;
     // opening: stars light one by one in mushaf order, lines follow, then the glow rises
     starUniforms.uLit.value = (t / (INTRO_SECONDS - 0.8)) * 114;

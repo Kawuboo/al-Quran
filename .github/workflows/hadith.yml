@@ -16,6 +16,8 @@ jobs:
           curl -sfL "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/LICENSE" -o hadith/LICENSE || echo "no license"
           curl -sfL "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/README.md" -o hadith/README.md || echo "no readme"
           curl -sfL "https://hadeethenc.com/api/v1/languages" -o hadith/hadeethenc-languages.json || echo "no hadeethenc"
+          curl -sfL "https://hadeethenc.com/api/v1/categories/list/?language=fr" -o hadith/hadeethenc-categories-fr.json || echo "no categories"
+          curl -sfL "https://hadeethenc.com/api/v1/categories/roots/?language=fr" -o hadith/hadeethenc-roots-fr.json || echo "no roots"
           ls -la hadith
       - name: Save on the hadith-data branch
         run: |

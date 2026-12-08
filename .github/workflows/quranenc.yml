@@ -12,8 +12,9 @@ jobs:
       - name: Download
         run: |
           mkdir -p quranenc
+          curl -sf "https://quranenc.com/api/v1/translations/list" -o quranenc/list-all.json || echo "no full list"
           for lang in fr en ar; do curl -sf "https://quranenc.com/api/v1/translations/list/$lang" -o "quranenc/list-$lang.json" || echo "no list $lang"; done
-          for key in french_hameedullah english_saheeh english_rwwad arabic_moyassar; do
+          for key in french_hameedullah french_montada french_rashid english_saheeh arabic_moyassar; do
             ok=1
             for s in $(seq 1 114); do
               curl -sf --retry 4 "https://quranenc.com/api/v1/translation/sura/$key/$s" -o "/tmp/$key-$s.json" || { ok=0; echo "missing $key $s"; break; }

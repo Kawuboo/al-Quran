@@ -1,0 +1,27 @@
+# Lists the hadith collections available from fawazahmed0/hadith-api (Unlicense), onto the hadith-data branch.
+name: Hadith data
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download
+        run: |
+          mkdir -p hadith
+          curl -sfL "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions.json" -o hadith/editions.json || echo "no editions"
+          curl -sfL "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/info.json" -o hadith/info.json || echo "no info"
+          curl -sfL "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/LICENSE" -o hadith/LICENSE || echo "no license"
+          curl -sfL "https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/README.md" -o hadith/README.md || echo "no readme"
+          curl -sfL "https://hadeethenc.com/api/v1/languages" -o hadith/hadeethenc-languages.json || echo "no hadeethenc"
+          ls -la hadith
+      - name: Save on the hadith-data branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B hadith-data
+          git add hadith
+          git commit -m "Hadith data $(date -u +%F)"
+          git push -f origin hadith-data

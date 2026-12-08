@@ -28,3 +28,15 @@ test('fold ignores accents and vowel marks', () => {
   assert.equal(fold('Révélée'), 'revelee');
   assert.equal(fold('ٱلۡفَاتِحَة'), fold('الفاتحه'));
 });
+
+test('verse search looks through Arabic, French and English', async () => {
+  const { findVerses } = await import('../src/i18n.js');
+  const verses = JSON.parse(readFileSync(new URL('../src/data/verses.json', import.meta.url)));
+  assert.equal(findVerses(verses, 'ab').total, 0); // too short
+  const kursi = findVerses(verses, 'Allah! There is no deity except Him, the Ever-Living');
+  assert.ok(kursi.hits.some((h) => h.s === 1 && h.v === 254 && h.col === 2));
+  assert.ok(findVerses(verses, 'الصمد').hits.some((h) => h.s === 111 && h.v === 1 && h.col === 0));
+  const fr = findVerses(verses, 'miséricordieux', 5);
+  assert.equal(fr.hits.length, 5);
+  assert.ok(fr.total > 5);
+});

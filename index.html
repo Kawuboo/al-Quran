@@ -16,6 +16,7 @@
       <div class="names" aria-hidden="true" hidden></div>
       <p class="label" aria-hidden="true" hidden></p>
       <p class="fallback" data-t="fallback" hidden></p>
+      <button class="resume" type="button" hidden></button>
       <button class="open-list" type="button"><span class="open-list-name" data-t="list"></span> <span class="counter"></span></button>
       <p class="langs">
         <button class="sound" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path class="waves" d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
@@ -28,9 +29,21 @@
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>
       </button>
       <h2 class="list-title" id="list-title"><span data-t="list"></span> <span class="counter"></span></h2>
-      <input class="search" type="search" autocomplete="off" spellcheck="false" />
-      <ol class="surahs"></ol>
-      <p class="no-match" data-t="noMatch" hidden></p>
+      <p class="tabs" role="group" data-t-label="tabs"><button type="button" data-view="surahs" data-t="list" aria-pressed="true"></button><button type="button" data-view="juz" aria-pressed="false"></button></p>
+      <div class="view-surahs">
+        <input class="search" type="search" autocomplete="off" spellcheck="false" />
+        <ol class="surahs"></ol>
+        <p class="no-match" data-t="noMatch" hidden></p>
+        <section class="found" hidden>
+          <h3 class="found-title" data-t="inVerses"></h3>
+          <p class="found-count"></p>
+          <ol class="found-list"></ol>
+        </section>
+      </div>
+      <div class="view-juz" hidden>
+        <p class="plan"></p>
+        <ol class="juz-list"></ol>
+      </div>
     </aside>
 
     <aside class="panel sheet" aria-labelledby="sheet-name" hidden>

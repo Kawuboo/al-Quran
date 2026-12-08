@@ -4,10 +4,11 @@ import '@fontsource/amiri-quran/400.css';
 import './style.css';
 import { createSky } from './scene/sky.js';
 import { hourNow, skyTint } from './time.js';
-import { T, matches } from './i18n.js';
+import { T, matches, findVerses } from './i18n.js';
 import { createAmbience } from './ambience.js';
 import surahs from './data/surahs.json';
 import verses from './data/verses.json';
+import juz from './data/juz.json';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -53,8 +54,11 @@ function setLang(l) {
   $('.sound').title = t.sound;
   $('.search').placeholder = t.search;
   $('.search').setAttribute('aria-label', t.search);
+  $('.tabs').setAttribute('aria-label', t.tabs);
   updateCount();
   renderList();
+  renderJuz();
+  fillResume();
   fillNames();
   if (current >= 0) { fillSheet(current); if (wide()) slideName(sideShift(sheet)); }
   else if (!list.hidden && wide()) slideName(sideShift(list));
@@ -116,6 +120,122 @@ function renderList() {
   });
   $('.surahs').replaceChildren(...items);
   $('.no-match').hidden = items.length > 0;
+  renderFound(q);
+}
+// ---- search inside the verses, under the matching surahs ----
+const KEYS = ['ar', 'fr', 'en'];
+const nameOf = (s) => (lang === 'ar' ? s.name : s.translit);
+function renderFound(q) {
+  const { total, hits } = findVerses(verses, q);
+  $('.found').hidden = !total;
+  if (total) $('.no-match').hidden = true;
+  if (!total) return;
+  $('.found-count').textContent = t.found(total, hits.length);
+  $('.found-list').replaceChildren(...hits.map(({ s, v, col }) => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.dataset.s = s; b.dataset.v = v + 1;
+    const ref = document.createElement('span'); ref.className = 'found-ref';
+    ref.textContent = t.ref(nameOf(surahs[s]), surahs[s].n, v + 1);
+    b.append(ref, line(KEYS[col], verses[s][v][col])); // the whole verse, never cut
+    li.append(b);
+    return li;
+  }));
+}
+$('.found-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) openAt(Number(b.dataset.s), Number(b.dataset.v));
+});
+function openAt(i, v) {
+  closeList(false);
+  show(i);
+  goToVerse(v);
+}
+
+// ---- juz and the 30-day plan ----
+const savedJuz = load('juzLus', []);
+const juzRead = new Set((Array.isArray(savedJuz) ? savedJuz : []).filter((n) => Number.isInteger(n) && n >= 1 && n <= 30));
+let plan = load('plan', null); // { start: local midnight in ms }
+if (!Number.isFinite(plan?.start)) plan = null;
+const midnight = () => new Date().setHours(0, 0, 0, 0);
+// day 1 is the day the plan started; rounding absorbs the hour lost or gained when clocks change
+const planDay = () => Math.min(30, Math.max(1, Math.round((midnight() - plan.start) / 864e5) + 1));
+function renderJuz() {
+  const today = plan ? planDay() : 0;
+  const p = $('.plan');
+  if (plan) {
+    const s = document.createElement('span'); s.textContent = t.planDay(today, today);
+    const stop = document.createElement('button'); stop.type = 'button'; stop.className = 'plan-stop'; stop.textContent = t.planStop;
+    p.replaceChildren(s, stop);
+  } else {
+    const go = document.createElement('button'); go.type = 'button'; go.className = 'plan-start'; go.textContent = t.planStart;
+    p.replaceChildren(go);
+  }
+  $('.juz-list').replaceChildren(...juz.map(([s, v], k) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'juz-open' + (juzRead.has(k + 1) ? ' is-read' : ''); b.dataset.k = k;
+    const num = document.createElement('span'); num.className = 'li-num'; num.textContent = t.juz(k + 1);
+    const from = document.createElement('span'); from.className = 'li-tr'; from.textContent = t.from(nameOf(surahs[s - 1]), v);
+    const day = document.createElement('span'); day.className = 'juz-today'; day.textContent = today === k + 1 ? t.today : '';
+    b.append(num, from, day);
+    const mark = document.createElement('button');
+    mark.type = 'button'; mark.className = 'juz-mark'; mark.dataset.k = k; mark.textContent = '✓';
+    mark.setAttribute('aria-pressed', juzRead.has(k + 1));
+    mark.setAttribute('aria-label', t.juzMark(k + 1));
+    li.append(b, mark);
+    return li;
+  }));
+  const count = document.createElement('span'); count.className = 'counter'; count.textContent = t.juzCounter(juzRead.size);
+  $('.tabs [data-view=juz]').replaceChildren(t.juzTab, count);
+}
+$('.view-juz').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.classList.contains('juz-open')) { const [s, v] = juz[b.dataset.k]; openAt(s - 1, v); return; }
+  if (b.classList.contains('plan-start')) { plan = { start: midnight() }; save('plan', plan); }
+  if (b.classList.contains('plan-stop')) { plan = null; save('plan', null); }
+  if (b.classList.contains('juz-mark')) {
+    const n = Number(b.dataset.k) + 1;
+    if (juzRead.has(n)) juzRead.delete(n); else juzRead.add(n);
+    save('juzLus', [...juzRead].sort((a, c) => a - c));
+  }
+  renderJuz();
+});
+$('.tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  for (const x of $$('button', $('.tabs'))) x.setAttribute('aria-pressed', x === b);
+  $('.view-surahs').hidden = b.dataset.view !== 'surahs';
+  $('.view-juz').hidden = b.dataset.view !== 'juz';
+});
+
+// ---- where the reader stopped: the first verse still on screen ----
+let pos = load('position', null);
+function fillResume() {
+  const s = surahs[pos?.s - 1];
+  const ok = !!s && Number.isInteger(pos.v) && pos.v >= 1 && pos.v <= s.verses;
+  $('.resume').hidden = !ok;
+  root.classList.toggle('has-resume', ok);
+  if (ok) $('.resume').textContent = t.resume(nameOf(s), pos.v);
+}
+$('.resume').addEventListener('click', () => openAt(pos.s - 1, pos.v));
+let posTick = 0;
+sheet.addEventListener('scroll', () => {
+  cancelAnimationFrame(posTick);
+  posTick = requestAnimationFrame(() => {
+    if (current < 0) return;
+    const top = sheet.getBoundingClientRect().top + 60;
+    const k = [...$('.verses').children].findIndex((li) => li.getBoundingClientRect().bottom > top);
+    if (k < 0) return;
+    pos = { s: current + 1, v: k + 1 };
+    save('position', pos);
+  });
+}, { passive: true });
+function goToVerse(v) {
+  const li = $('.verses').children[v - 1];
+  if (!li || v === 1) return;
+  sheet.scrollTop += li.getBoundingClientRect().top - sheet.getBoundingClientRect().top - 24;
+  li.classList.remove('here'); void li.offsetWidth; li.classList.add('here');
 }
 $('.search').addEventListener('input', renderList);
 $('.surahs').addEventListener('click', (e) => {
@@ -185,6 +305,8 @@ function hide(slideBack = true) {
   root.classList.remove('reading');
   current = -1;
   clearTimeout(readTimer);
+  fillResume();
+  $('.resume').classList.add('soon');
   sky?.select(-1);
   if (slideBack) slideName(0);
 }

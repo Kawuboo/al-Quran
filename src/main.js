@@ -467,9 +467,11 @@ for (const row of $$('.modes-row')) {
 }
 
 // ---- touch a verse: the translator's notes and Tafsir al-Muyassar beneath it ----
-// French readers get al-Mukhtasar in French; everyone else al-Muyassar in Arabic (QuranEnc has no English tafsir)
+// The tafsir follows the translation on screen: al-Mukhtasar in French beside the French translation,
+// al-Muyassar in Arabic otherwise (QuranEnc publishes no English tafsir).
 const tafsirs = {};
-const tafsirLang = () => (lang === 'fr' ? 'fr' : 'ar');
+const shownTr = () => (mode.main === 'ar' ? mode.sub : mode.main);
+const tafsirLang = () => (shownTr() === 'fr' || (shownTr() !== 'en' && lang === 'fr') ? 'fr' : 'ar');
 function loadTafsir(k) {
   // the single-file copy carries the tafsir inside the page; the website fetches it the first time it is needed
   const inline = document.getElementById(`tafsir-${k}`);
@@ -497,7 +499,8 @@ $('.verses').addEventListener('click', (e) => {
     if (note) box.append(...extraPart(t.notes, note, k));
   }
   const k = tafsirLang();
-  const [h, p] = extraPart(t.tafsir, t.tafsirLoading, k);
+  const [h, p] = extraPart(k === 'fr' ? t.tafsirFr : t.tafsirAr, t.tafsirLoading, k);
+  if (k === 'ar' && shownTr() === 'en') h.textContent += ` · ${t.noEnTafsir}`;
   p.className = `extra-text ${k === 'ar' ? 'tafsir' : 'tafsir-fr'}`;
   box.append(h, p);
   li.append(box);

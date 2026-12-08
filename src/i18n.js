@@ -2,9 +2,9 @@
 export const arDigits = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 
 const CREDITS = {
-  fr: 'Texte arabe uthmani et translittération : paquet <a href="https://github.com/risan/quran-json">quran-json</a> de Risan Bagja Pradana (CC BY-SA 4.0), d’après <a href="https://quranenc.com">QuranEnc.com</a> et <a href="https://tanzil.net">Tanzil</a>. Traductions et notes, reproduites sans modification depuis <a href="https://quranenc.com">QuranEnc.com</a> (téléchargées le 8 décembre 2026) : traduction française de Muhammad Hamidullah, version 1.0.2, révisée sous la supervision du Centre de traduction Rowwad ; traduction anglaise Saheeh International, Noor International Center, version 1.1.2 ; tafsir al-Muyassar (en arabe). Classement La Mecque / Médine selon Tanzil. Début des juz selon <a href="https://github.com/quran-center/quran-meta">quran-meta</a> (MIT). Polices Amiri, Amiri Quran et Marcellus (SIL Open Font License). Rendu 3D avec three.js (MIT).',
-  en: 'Uthmani Arabic text and transliteration: the <a href="https://github.com/risan/quran-json">quran-json</a> package by Risan Bagja Pradana (CC BY-SA 4.0), from <a href="https://quranenc.com">QuranEnc.com</a> and <a href="https://tanzil.net">Tanzil</a>. Translations and notes, reproduced unchanged from <a href="https://quranenc.com">QuranEnc.com</a> (downloaded 8 December 2026): French translation by Muhammad Hamidullah, version 1.0.2, revised under the supervision of the Rowwad Translation Center; English translation Saheeh International, Noor International Center, version 1.1.2; Tafsir al-Muyassar (in Arabic). Meccan / Medinan classification per Tanzil. Juz boundaries from <a href="https://github.com/quran-center/quran-meta">quran-meta</a> (MIT). Amiri, Amiri Quran and Marcellus fonts (SIL Open Font License). 3D rendering with three.js (MIT).',
-  ar: 'النص العثماني والنطق اللاتيني: حزمة <a href="https://github.com/risan/quran-json">quran-json</a> لريسان باجا برادانا (CC BY-SA 4.0)، عن <a href="https://quranenc.com">QuranEnc.com</a> و<a href="https://tanzil.net">Tanzil</a>. الترجمات وحواشيها منقولة دون تعديل من <a href="https://quranenc.com">QuranEnc.com</a> (نُزّلت في ٨ ديسمبر ٢٠٢٦): الترجمة الفرنسية لمحمد حميد الله، الإصدار 1.0.2، بإشراف مركز رواد الترجمة؛ والترجمة الإنجليزية Saheeh International، مركز نور الدولي، الإصدار 1.1.2؛ والتفسير الميسر. تصنيف المكي والمدني حسب Tanzil. بدايات الأجزاء من <a href="https://github.com/quran-center/quran-meta">quran-meta</a> (MIT). خطوط Amiri وAmiri Quran وMarcellus (رخصة SIL المفتوحة). العرض ثلاثي الأبعاد بمكتبة three.js (MIT).',
+  fr: 'Texte arabe uthmani et translittération : paquet <a href="https://github.com/risan/quran-json">quran-json</a> de Risan Bagja Pradana (CC BY-SA 4.0), d’après <a href="https://quranenc.com">QuranEnc.com</a> et <a href="https://tanzil.net">Tanzil</a>. Traductions et notes, reproduites sans modification depuis <a href="https://quranenc.com">QuranEnc.com</a> (téléchargées le 8 décembre 2026) : traduction française de Muhammad Hamidullah, version 1.0.2, révisée sous la supervision du Centre de traduction Rowwad ; traduction anglaise Saheeh International, Noor International Center, version 1.1.2 ; tafsir al-Muyassar (en arabe). Récitation de Mishary Rashid Alafasy, diffusée depuis <a href="https://alquran.cloud">alquran.cloud</a> (Islamic Network) pour un usage éducatif. Classement La Mecque / Médine selon Tanzil. Début des juz selon <a href="https://github.com/quran-center/quran-meta">quran-meta</a> (MIT). Polices Amiri, Amiri Quran et Marcellus (SIL Open Font License). Rendu 3D avec three.js (MIT).',
+  en: 'Uthmani Arabic text and transliteration: the <a href="https://github.com/risan/quran-json">quran-json</a> package by Risan Bagja Pradana (CC BY-SA 4.0), from <a href="https://quranenc.com">QuranEnc.com</a> and <a href="https://tanzil.net">Tanzil</a>. Translations and notes, reproduced unchanged from <a href="https://quranenc.com">QuranEnc.com</a> (downloaded 8 December 2026): French translation by Muhammad Hamidullah, version 1.0.2, revised under the supervision of the Rowwad Translation Center; English translation Saheeh International, Noor International Center, version 1.1.2; Tafsir al-Muyassar (in Arabic). Recitation by Mishary Rashid Alafasy, streamed from <a href="https://alquran.cloud">alquran.cloud</a> (Islamic Network) for educational use. Meccan / Medinan classification per Tanzil. Juz boundaries from <a href="https://github.com/quran-center/quran-meta">quran-meta</a> (MIT). Amiri, Amiri Quran and Marcellus fonts (SIL Open Font License). 3D rendering with three.js (MIT).',
+  ar: 'النص العثماني والنطق اللاتيني: حزمة <a href="https://github.com/risan/quran-json">quran-json</a> لريسان باجا برادانا (CC BY-SA 4.0)، عن <a href="https://quranenc.com">QuranEnc.com</a> و<a href="https://tanzil.net">Tanzil</a>. الترجمات وحواشيها منقولة دون تعديل من <a href="https://quranenc.com">QuranEnc.com</a> (نُزّلت في ٨ ديسمبر ٢٠٢٦): الترجمة الفرنسية لمحمد حميد الله، الإصدار 1.0.2، بإشراف مركز رواد الترجمة؛ والترجمة الإنجليزية Saheeh International، مركز نور الدولي، الإصدار 1.1.2؛ والتفسير الميسر. تلاوة الشيخ مشاري راشد العفاسي من <a href="https://alquran.cloud">alquran.cloud</a> (Islamic Network) للاستخدام التعليمي. تصنيف المكي والمدني حسب Tanzil. بدايات الأجزاء من <a href="https://github.com/quran-center/quran-meta">quran-meta</a> (MIT). خطوط Amiri وAmiri Quran وMarcellus (رخصة SIL المفتوحة). العرض ثلاثي الأبعاد بمكتبة three.js (MIT).',
 };
 
 export const T = {
@@ -30,6 +30,7 @@ export const T = {
     ref: (name, s, v) => `${name} · ${s}:${v}`,
     verseHint: 'Touchez un verset pour lire son tafsir et les notes du traducteur',
     notes: 'Notes du traducteur', tafsir: 'Tafsir al-Muyassar', tafsirLoading: 'Chargement du tafsir…', tafsirError: 'Le tafsir n’a pas pu être chargé.',
+    listen: 'Écouter · Mishary Alafasy', pause: 'Pause', audioError: 'La récitation n’a pas pu être chargée',
     meaning: 'fr', num: String,
   },
   en: {
@@ -54,6 +55,7 @@ export const T = {
     ref: (name, s, v) => `${name} · ${s}:${v}`,
     verseHint: 'Touch a verse to read its tafsir and the translator’s notes',
     notes: 'Translator’s notes', tafsir: 'Tafsir al-Muyassar', tafsirLoading: 'Loading the tafsir…', tafsirError: 'The tafsir could not be loaded.',
+    listen: 'Listen · Mishary Alafasy', pause: 'Pause', audioError: 'The recitation could not be loaded',
     meaning: 'en', num: String,
   },
   ar: {
@@ -78,6 +80,7 @@ export const T = {
     ref: (name, s, v) => `${name} · ${arDigits(s)}:${arDigits(v)}`,
     verseHint: 'المس آية لتقرأ تفسيرها وحواشي الترجمة',
     notes: 'حواشي الترجمة', tafsir: 'التفسير الميسر', tafsirLoading: 'جارٍ تحميل التفسير…', tafsirError: 'تعذّر تحميل التفسير.',
+    listen: 'استمع · مشاري العفاسي', pause: 'إيقاف مؤقت', audioError: 'تعذّر تحميل التلاوة',
     meaning: null, num: arDigits,
   },
 };

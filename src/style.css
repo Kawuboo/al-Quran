@@ -313,3 +313,14 @@ body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
 .extra .tafsir { font: 400 1.15rem/2 var(--ar-font); text-align: right; }
 .verses li.open { background: rgb(233 238 252 / 0.03); }
 .verses.flow li.open { display: block; }
+
+/* recitation */
+.listen-row { margin: 4px 0 0; }
+.listen {
+  min-height: 44px; padding: 0 12px; background: none; border: 0; cursor: pointer;
+  font: inherit; font-size: 0.95rem; color: var(--gold); opacity: 0.85; letter-spacing: 0.03em;
+}
+.listen:hover { opacity: 1; }
+.listen::before { content: '▷'; margin-inline-end: 0.5em; }
+.listen[aria-pressed="true"]::before { content: '❚❚'; font-size: 0.7em; letter-spacing: -0.1em; }
+.verses li.playing > .t-ar, .verses li.playing > .t-fr, .verses li.playing > .t-en, .verses li.playing > .t-tr { color: #ffe2a6; text-shadow: 0 0 18px rgb(243 205 126 / 0.35); transition: color .4s, text-shadow .4s; }

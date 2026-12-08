@@ -56,6 +56,7 @@ function setLang(l) {
   $('.search').placeholder = t.search;
   $('.search').setAttribute('aria-label', t.search);
   $('.tabs').setAttribute('aria-label', t.tabs);
+  if (qi < 0) setListen(false);
   updateCount();
   renderList();
   renderJuz();
@@ -357,6 +358,7 @@ function hide(slideBack = true) {
   if (sheet.hidden) return;
   sheet.hidden = true;
   root.classList.remove('reading');
+  stopAudio();
   current = -1;
   juzOpen = -1;
   clearTimeout(readTimer);
@@ -419,6 +421,7 @@ function verseNode(tag, v, num) {
   return el;
 }
 function renderVerses() {
+  stopAudio();
   if (current < 0) return;
   const ol = $('.verses'), bas = $('.basmala');
   const flow = mode.main === 'ar' && !mode.sub; // arabic alone flows like a page of the mushaf
@@ -497,6 +500,59 @@ $('.verses').addEventListener('click', (e) => {
   li.append(box);
   li.classList.add('open');
   loadTafsir().then((d) => { p.textContent = d[s - 1][v - 1]; }, () => { p.textContent = t.tafsirError; p.lang = lang; p.dir = root.dir; });
+});
+
+// ---- recitation, verse by verse, the verse being recited lit up ----
+// Mishary Alafasy from the alquran.cloud CDN (Islamic Network): streaming is allowed for educational use.
+const firstOf = surahs.reduce((a, x) => [...a, a[a.length - 1] + x.verses], [0]); // verses before each surah
+const audioUrl = (s, v) => `https://cdn.islamic.network/quran/audio/128/ar.alafasy/${firstOf[s - 1] + v}.mp3`;
+const player = new Audio();
+player.preload = 'auto';
+const ahead = new Audio(); // warms the next verse so there is no gap
+ahead.preload = 'auto';
+let queue = [], qi = -1, step = 'verse';
+function setListen(on) {
+  const b = $('.listen');
+  b.setAttribute('aria-pressed', on);
+  b.textContent = on ? t.pause : t.listen;
+}
+function unlight() { for (const li of $$('.verses li.playing')) li.classList.toggle('playing', false); }
+function stopAudio() {
+  player.pause();
+  unlight();
+  qi = -1;
+  setListen(false);
+}
+function audioFailed() { stopAudio(); $('.listen').textContent = t.audioError; }
+function playCurrent(withBasmala = true) {
+  unlight();
+  const li = queue[qi];
+  if (!li || !li.isConnected) return stopAudio();
+  const s = Number(li.dataset.s), v = Number(li.dataset.v);
+  // a surah's recitation opens with the basmala, except Al-Fatiha (where it is verse 1) and At-Tawba
+  step = withBasmala && v === 1 && s !== 1 && s !== 9 ? 'basmala' : 'verse';
+  player.src = step === 'basmala' ? audioUrl(1, 1) : audioUrl(s, v);
+  player.play().catch((err) => { if (err.name !== 'AbortError') audioFailed(); });
+  li.classList.add('playing');
+  const r = li.getBoundingClientRect(), box = sheet.getBoundingClientRect();
+  if (r.top < box.top + 60 || r.bottom > box.bottom - 40) sheet.scrollTo({ top: sheet.scrollTop + r.top - box.top - 90, behavior: reduced ? 'auto' : 'smooth' });
+  const next = queue[qi + 1];
+  if (next) ahead.src = audioUrl(Number(next.dataset.s), Number(next.dataset.v));
+  setListen(true);
+}
+player.addEventListener('ended', () => {
+  if (step === 'basmala') return playCurrent(false);
+  qi++;
+  playCurrent();
+});
+player.addEventListener('error', () => { if (qi >= 0) audioFailed(); });
+$('.listen').addEventListener('click', () => {
+  if (qi >= 0) return stopAudio();
+  queue = $$('.verses li[data-v]');
+  // start from the first verse on screen, so it follows the reader
+  const top = sheet.getBoundingClientRect().top + 60;
+  qi = Math.max(0, queue.findIndex((li) => li.getBoundingClientRect().bottom > top));
+  playCurrent();
 });
 
 // move the Name aside so it stays visible next to an open panel (desktop)

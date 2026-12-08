@@ -21,6 +21,14 @@ jobs:
             done
             [ $ok = 1 ] && jq -s '[.[].result]' $(for s in $(seq 1 114); do echo /tmp/$key-$s.json; done) > "quranenc/$key.json"
           done
+          # surah objectives shown with al-Mukhtasar (pages, and the downloadable files) + Quranpedia's surah information
+          mkdir -p quranenc/mokhtasar-pages
+          for s in $(seq 1 114); do curl -sf --retry 3 "https://quranenc.com/fr/browse/french_mokhtasar/$s" -o "quranenc/mokhtasar-pages/fr-$s.html" || echo "page fr $s missing"; done
+          curl -sfL "https://quranenc.com/fr/browse/arabic_mokhtasar/1" -o quranenc/mokhtasar-pages/ar-1.html || echo "page ar 1 missing"
+          curl -sfL "https://quranenc.com/fr/browse/arabic_mokhtasar/2" -o quranenc/mokhtasar-pages/ar-2.html || echo "page ar 2 missing"
+          for f in csv xml; do curl -sfL "https://quranenc.com/fr/home/d/$f/french_mokhtasar" -o "quranenc/french_mokhtasar.$f" || echo "no $f"; done
+          curl -sfL "https://quranpedia.net/dumps/surahs.json.gz" -o quranenc/quranpedia-surahs.json.gz || echo "no quranpedia surahs"
+          curl -sfL "https://quranpedia.net/dumps/LICENSE.md" -o quranenc/quranpedia-LICENSE.md || echo "no quranpedia license"
           ls -la quranenc
       - name: Save on the quranenc-data branch
         run: |

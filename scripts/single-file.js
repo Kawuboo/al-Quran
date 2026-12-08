@@ -12,5 +12,8 @@ for (const f of readdirSync(dir)) {
   }
 }
 if (/\.\/assets\//.test(html)) throw new Error('an asset was not inlined');
+// the tafsir rides along inside the page, since a file opened by double-click cannot fetch it
+const tafsir = readFileSync('dist/tafsir.json', 'utf8').replace(/</g, '\\u003c');
+html = html.replace('</body>', () => `<script type="application/json" id="tafsir-data">${tafsir}</script></body>`);
 writeFileSync(process.argv[2] || 'dist/al-quran.html', html);
 console.log('ok', (html.length / 1e6).toFixed(1), 'MB');

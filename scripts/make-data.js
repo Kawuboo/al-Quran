@@ -10,14 +10,27 @@ const list = ar.map((s, i) => ({
 writeFileSync('src/data/surahs.json', JSON.stringify(list));
 console.log('ok', list.length);
 
-// Every verse, values unchanged: verses[s][v] = [arabic, french, english, transliteration].
+// Every verse, values unchanged:
+// verses[s][v] = [arabic, french, english, transliteration, french notes, english notes].
+// Arabic text and transliteration from quran-json; translations and their notes from QuranEnc.com
+// (sources/quranenc, saved by the "QuranEnc data" workflow); the tafsir goes to its own file, loaded on demand.
+const qe = (k) => JSON.parse(readFileSync(`sources/quranenc/${k}.json`, 'utf8'));
+const qfr = qe('french_hameedullah'), qen = qe('english_saheeh'), qtf = qe('arabic_moyassar');
+const at = (src, s, i) => {
+  const r = src[s.id - 1][i];
+  if (Number(r.sura) !== s.id || Number(r.aya) !== i + 1) throw new Error(`QuranEnc out of order at ${s.id}:${i + 1}`);
+  return r;
+};
 const verses = ar.map((s) => {
   const f = JSON.parse(readFileSync(`node_modules/quran-json/dist/chapters/fr/${s.id}.json`, 'utf8')).verses;
-  const e = JSON.parse(readFileSync(`node_modules/quran-json/dist/chapters/en/${s.id}.json`, 'utf8')).verses;
+  if (qfr[s.id - 1].length !== f.length || qen[s.id - 1].length !== f.length) throw new Error(`verse count differs in ${s.id}`);
   return f.map((v, i) => {
-    if (e[i].text !== v.text || e[i].transliteration !== v.transliteration) throw new Error(`fr/en disagree at ${s.id}:${v.id}`);
-    return [v.text, v.translation, e[i].translation, v.transliteration];
+    const fr = at(qfr, s, i), en = at(qen, s, i);
+    return [v.text, fr.translation, en.translation, v.transliteration, fr.footnotes, en.footnotes];
   });
 });
 writeFileSync('src/data/verses.json', JSON.stringify(verses));
 console.log('verses', verses.flat().length);
+const tafsir = ar.map((s) => qtf[s.id - 1].map((r, i) => at(qtf, s, i).translation));
+writeFileSync('public/tafsir.json', JSON.stringify(tafsir));
+console.log('tafsir', tafsir.flat().length);

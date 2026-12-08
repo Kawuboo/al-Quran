@@ -22,19 +22,41 @@ test('every verse of the full text is present', () => {
 });
 
 const verses = JSON.parse(readFileSync(new URL('../src/data/verses.json', import.meta.url)));
+const QE = (k) => JSON.parse(readFileSync(new URL(`../sources/quranenc/${k}.json`, import.meta.url)));
 const Q = (f) => JSON.parse(readFileSync(new URL(`../node_modules/quran-json/dist/${f}`, import.meta.url)));
 test('every verse is shown exactly as in the source (6236, unchanged)', () => {
-  const ar = Q('quran.json'), fr = Q('quran_fr.json'), en = Q('quran_en.json'), tr = Q('quran_transliteration.json');
+  const ar = Q('quran.json'), tr = Q('quran_transliteration.json');
+  const fr = QE('french_hameedullah'), en = QE('english_saheeh');
   assert.equal(verses.flat().length, 6236);
   verses.forEach((s, i) => {
     assert.equal(s.length, surahs[i].verses);
     s.forEach((v, j) => {
       assert.equal(v[0], ar[i].verses[j].text);
-      assert.equal(v[1], fr[i].verses[j].translation);
-      assert.equal(v[2], en[i].verses[j].translation);
+      assert.equal(v[1], fr[i][j].translation);
+      assert.equal(v[2], en[i][j].translation);
+      assert.equal(v[4], fr[i][j].footnotes); // the translators' notes come with their text, never dropped
+      assert.equal(v[5], en[i][j].footnotes);
       assert.equal(v[3], tr[i].verses[j].transliteration);
       // Ta-Ha 20:1 (طه) is written with no marks in the Madani mushaf; every other verse has them.
       if (i !== 19 || j !== 0) assert.ok(/[\u064B-\u065F\u0670\u06D6-\u06ED]/.test(v[0]), `vowel marks in ${i + 1}:${j + 1}`);
     });
   });
+});
+
+test('Tafsir al-Muyassar: one explanation per verse, exactly as QuranEnc gives it', () => {
+  const tafsir = JSON.parse(readFileSync(new URL('../public/tafsir.json', import.meta.url)));
+  const src = QE('arabic_moyassar');
+  assert.equal(tafsir.flat().length, 6236);
+  tafsir.forEach((s, i) => s.forEach((x, j) => {
+    assert.equal(x, src[i][j].translation);
+    assert.ok(x.length > 10, `tafsir ${i + 1}:${j + 1}`);
+  }));
+});
+test('the translations are the QuranEnc versions credited on the site', () => {
+  const list = QE('list-all').translations;
+  const credits = readFileSync(new URL('../src/i18n.js', import.meta.url), 'utf8');
+  for (const key of ['french_hameedullah', 'english_saheeh']) {
+    const v = list.find((t) => t.key === key).version;
+    assert.ok(credits.includes(v), `${key} version ${v} named in the credits`);
+  }
 });

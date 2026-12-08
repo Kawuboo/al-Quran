@@ -463,6 +463,42 @@ for (const row of $$('.modes-row')) {
   });
 }
 
+// ---- touch a verse: the translator's notes and Tafsir al-Muyassar beneath it ----
+let tafsir = null;
+function loadTafsir() {
+  // the single-file copy carries the tafsir inside the page; the website fetches it the first time it is needed
+  const inline = document.getElementById('tafsir-data');
+  tafsir ??= inline ? Promise.resolve(JSON.parse(inline.textContent))
+    : fetch(`${import.meta.env.BASE_URL}tafsir.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  tafsir.catch(() => { tafsir = null; }); // let a later touch try again
+  return tafsir;
+}
+function extraPart(title, text, k) {
+  const h = document.createElement('p'); h.className = 'extra-title'; h.textContent = title; h.lang = lang; h.dir = root.dir;
+  const p = document.createElement('p'); p.className = `extra-text t-${k}`; p.lang = LANG[k] || k; p.dir = k === 'ar' ? 'rtl' : 'ltr'; p.textContent = text;
+  return [h, p];
+}
+$('.verses').addEventListener('click', (e) => {
+  const li = e.target.closest('li[data-v]');
+  if (!li || e.target.closest('.extra') || String(getSelection?.() || '')) return;
+  const old = $('.extra', li);
+  if (old) { old.remove(); li.classList.remove('open'); return; }
+  const s = Number(li.dataset.s), v = Number(li.dataset.v), row = verses[s - 1][v - 1];
+  const box = document.createElement('div');
+  box.className = 'extra';
+  // notes of the translations on screen, word for word as the translator wrote them
+  for (const k of [mode.main, mode.main === 'ar' ? mode.sub : '']) {
+    const note = row[{ fr: 4, en: 5 }[k]];
+    if (note) box.append(...extraPart(t.notes, note, k));
+  }
+  const [h, p] = extraPart(t.tafsir, t.tafsirLoading, 'ar');
+  p.className = 'extra-text tafsir';
+  box.append(h, p);
+  li.append(box);
+  li.classList.add('open');
+  loadTafsir().then((d) => { p.textContent = d[s - 1][v - 1]; }, () => { p.textContent = t.tafsirError; p.lang = lang; p.dir = root.dir; });
+});
+
 // move the Name aside so it stays visible next to an open panel (desktop)
 let shift = 0, shiftAnim = 0;
 function slideName(target) {

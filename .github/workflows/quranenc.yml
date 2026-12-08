@@ -1,0 +1,31 @@
+# Downloads translations and tafsir from QuranEnc.com (unchanged) onto the quranenc-data branch.
+# Run by hand; the site is then built from the saved copy, never from the live API.
+name: QuranEnc data
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download
+        run: |
+          mkdir -p quranenc
+          for lang in fr en ar; do curl -sf "https://quranenc.com/api/v1/translations/list/$lang" -o "quranenc/list-$lang.json" || echo "no list $lang"; done
+          for key in french_hameedullah english_saheeh english_rwwad arabic_moyassar; do
+            ok=1
+            for s in $(seq 1 114); do
+              curl -sf --retry 4 "https://quranenc.com/api/v1/translation/sura/$key/$s" -o "/tmp/$key-$s.json" || { ok=0; echo "missing $key $s"; break; }
+            done
+            [ $ok = 1 ] && jq -s '[.[].result]' $(for s in $(seq 1 114); do echo /tmp/$key-$s.json; done) > "quranenc/$key.json"
+          done
+          ls -la quranenc
+      - name: Save on the quranenc-data branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B quranenc-data
+          git add quranenc
+          git commit -m "QuranEnc data $(date -u +%F)"
+          git push -f origin quranenc-data

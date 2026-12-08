@@ -44,7 +44,7 @@ body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
 .panel {
   position: fixed; z-index: 5; overflow-y: auto; overscroll-behavior: contain;
   color: var(--star); text-align: center;
-  inset: 0 0 0 auto; width: min(600px, 46vw); padding: 12vh 48px 48px 80px;
+  inset: 0 0 0 auto; width: min(560px, 42vw); padding: 12vh 48px 48px 80px;
   background: linear-gradient(to right, rgb(3 5 16 / 0), rgb(3 5 16 / 0.86) 26%, rgb(3 5 16 / 0.94));
   transform: none; transition: transform 0.6s cubic-bezier(.2,.7,.2,1), opacity 0.6s;
 }
@@ -326,3 +326,41 @@ body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
 .verses li.playing > .t-ar, .verses li.playing > .t-fr, .verses li.playing > .t-en, .verses li.playing > .t-tr { color: #ffe2a6; text-shadow: 0 0 18px rgb(243 205 126 / 0.35); transition: color .4s, text-shadow .4s; }
 .verses:not(.m-ar) li .extra { grid-column: 1 / -1; }
 .extra .tafsir-fr { font-size: 0.95rem; }
+
+/* the library, read inside the list */
+.view-books[hidden] { display: none; }
+.list.in-book { width: min(560px, 42vw); }
+.list.in-book .close { left: calc(min(560px, 42vw) - 56px); }
+[dir=rtl] .list.in-book .close { left: auto; right: calc(min(560px, 42vw) - 56px); }
+@media (max-width: 720px) { .list.in-book { width: auto; } .list.in-book .close, [dir=rtl] .list.in-book .close { left: auto; right: 12px; } }
+.book-list, .chapters, .hadiths { list-style: none; margin: 0; padding: 0; }
+.book-open, .chapter-open {
+  width: 100%; min-height: 52px; padding: 10px 2px; display: block; background: none; border: 0; color: var(--star);
+  font: inherit; text-align: start; cursor: pointer; opacity: 0.85;
+}
+.book-open:hover, .chapter-open:hover, .book-open:focus-visible, .chapter-open:focus-visible { opacity: 1; }
+.book-title { display: block; font-size: 1.1rem; }
+.book-sub { display: block; font-size: 0.85rem; opacity: 0.6; font-style: italic; }
+.book-back { min-height: 44px; padding: 0 2px; background: none; border: 0; color: var(--star); font: inherit; font-size: 0.9rem; opacity: 0.65; cursor: pointer; }
+.book-back::before { content: '‹ '; }
+[dir=rtl] .book-back::before { content: '› '; }
+.book-back:hover { opacity: 1; }
+.book-name { margin: 6px 0 2px; font-weight: 400; font-size: 1.35rem; letter-spacing: 0.04em; }
+.book-by, .book-count { margin: 0 0 14px; font-size: 0.85rem; opacity: 0.6; }
+.book-only { margin: 0 0 18px; font-size: 0.85rem; line-height: 1.6; color: var(--gold); opacity: 0.85; }
+.book-intro, .chapter-intro { font-size: 0.98rem; line-height: 1.75; opacity: 0.85; }
+.chapter-open { display: grid; grid-template-columns: 2.6em 1fr; align-items: baseline; }
+.chapter-open .li-num, .chapter-open .chapter-title { grid-area: auto; }
+.chapter-title, .chapter-name { font-size: 0.8rem; letter-spacing: 0.05em; line-height: 1.6; }
+.chapter-name { margin: 0 0 18px; font-weight: 400; font-size: 0.95rem; }
+.hadiths li { margin: 0 0 34px; }
+.hadith-num { margin: 0 0 4px; font-size: 0.75rem; letter-spacing: 0.1em; color: var(--gold); opacity: 0.8; }
+.hadith-title { margin: 0 0 8px; font-size: 1.05rem; }
+.hadith-ar { margin: 0 0 10px; font: 400 1.35rem/2.1 var(--ar-font); white-space: pre-line; }
+.hadith-tr { margin: 0; font-size: 1.02rem; line-height: 1.8; }
+.hadith-more { margin: 10px 0 0; font-size: 0.95rem; line-height: 1.75; opacity: 0.75; font-style: italic; }
+.call { font-size: 0.65em; color: var(--gold); margin-inline-start: 1px; }
+.book-notes { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid rgb(233 238 252 / 0.12); }
+.book-note { margin: 0 0 6px; font-size: 0.85rem; line-height: 1.65; opacity: 0.75; }
+.retry { cursor: pointer; text-decoration: underline; }
+.view-books .sheet-nav { margin-top: 10px; }

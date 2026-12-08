@@ -4,7 +4,7 @@ import '@fontsource/amiri-quran/400.css';
 import './style.css';
 import { createSky } from './scene/sky.js';
 import { hourNow, skyTint } from './time.js';
-import { T, matches, findVerses } from './i18n.js';
+import { T, matches, findVerses, fold } from './i18n.js';
 import { createAmbience } from './ambience.js';
 import surahs from './data/surahs.json';
 import verses from './data/verses.json';
@@ -60,6 +60,7 @@ function setLang(l) {
   updateCount();
   renderList();
   renderJuz();
+  if (!$('.view-books').hidden) renderBooks();
   fillResume();
   fillNames();
   if (current >= 0) { fillSheet(); renderVerses(); if (wide()) slideName(sideShift(sheet)); }
@@ -237,6 +238,124 @@ $('.tabs').addEventListener('click', (e) => {
   for (const x of $$('button', $('.tabs'))) x.setAttribute('aria-pressed', x === b);
   $('.view-surahs').hidden = b.dataset.view !== 'surahs';
   $('.view-juz').hidden = b.dataset.view !== 'juz';
+  $('.view-books').hidden = b.dataset.view !== 'books';
+  list.classList.toggle('in-book', b.dataset.view === 'books' && !!shelf.id);
+  if (wide()) slideName(sideShift(list));
+  if (b.dataset.view === 'books') renderBooks();
+});
+
+// ---- the library: hadith collections, read inside the list ----
+// The texts are shown as published; [[n]] marks where a translator's note is called.
+const BOOKS = ['qudsi', 'nawawi', 'jardins'];
+const shelf = load('livre', {}); // the book (and chapter) last open, to come back to it
+if (!BOOKS.includes(shelf.id)) { shelf.id = null; shelf.ch = null; }
+const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
+function rich(tag, cls, text, l) {
+  const p = el(tag, cls);
+  p.lang = l; p.dir = l === 'ar' ? 'rtl' : 'ltr';
+  for (const [j, part] of String(text).split(/\[\[(\d+)\]\]/).entries()) p.append(j % 2 ? el('sup', 'call', part) : part);
+  return p;
+}
+function notesOf(notes) {
+  if (!notes?.length) return [];
+  const box = el('div', 'book-notes');
+  box.append(el('p', 'extra-title', t.bookNotes));
+  for (const x of notes) box.append(rich('p', 'book-note', `${x.n}. ${x.text}`, 'fr'));
+  return [box];
+}
+function openBook(id, ch = null) {
+  Object.assign(shelf, { id, ch });
+  save('livre', shelf);
+  list.classList.toggle('in-book', !!id);
+  if (wide()) slideName(sideShift(list)); // the list widens while a book is open
+  renderBooks();
+  list.scrollTop = 0;
+}
+function renderBooks() {
+  const view = $('.view-books');
+  if (!shelf.id) {
+    view.replaceChildren(el('ol', 'book-list'));
+    $('.book-list').append(...BOOKS.map((id) => {
+      const li = el('li'), b = el('button', 'book-open');
+      b.type = 'button'; b.dataset.id = id;
+      b.append(el('span', 'book-title', t.books[id][0]), el('span', 'book-sub', t.books[id][1]));
+      li.append(b);
+      return li;
+    }));
+    return;
+  }
+  const id = shelf.id;
+  const back = el('button', 'book-back', shelf.ch ? t.backChapters : t.backBooks); back.type = 'button';
+  const head = [back, el('h3', 'book-name', t.books[id][0]), el('p', 'book-by', t.books[id][1])];
+  const body = el('div', 'book-body', t.bookLoading);
+  view.replaceChildren(...head, body);
+  loadData(`book-${id}`).then((b) => {
+    if (shelf.id !== id) return;
+    body.textContent = '';
+    if (id === 'jardins') return fillJardins(body, b);
+    // the forty: Arabic, with the translation of the interface language beneath (French titles from Rachid Maach)
+    const tr = lang === 'ar' ? null : lang;
+    if (id === 'qudsi' && tr === 'fr') body.append(rich('p', 'book-intro', b.intro, 'fr'));
+    body.append(el('ol', 'hadiths'));
+    $('.hadiths', body).append(...b.hadiths.map((h) => {
+      const li = el('li');
+      li.append(el('p', 'hadith-num', t.hadith(h.n)));
+      if (h.title && tr === 'fr') li.append(el('p', 'hadith-title', h.title));
+      li.append(rich('p', 'hadith-ar t-ar', h.ar, 'ar'));
+      if (tr) li.append(rich('p', 'hadith-tr', h[tr], tr));
+      if (tr === 'fr') li.append(...notesOf(h.notes));
+      return li;
+    }));
+  }, () => { if (shelf.id === id) { body.textContent = t.bookError; body.classList.add('retry'); } });
+}
+function fillJardins(body, b) {
+  // only Rachid Maach's French translation is free to share, so every interface shows it, and says so
+  if (t.frOnly) body.append(el('p', 'book-only', t.frOnly));
+  const c = b.chapters[shelf.ch - 1];
+  if (!c) {
+    const q = el('input', 'search book-search'); q.type = 'search'; q.placeholder = t.searchChapter; q.setAttribute('aria-label', t.searchChapter);
+    const ol = el('ol', 'chapters');
+    const fill = () => {
+      const f = fold(q.value);
+      ol.replaceChildren(...b.chapters.filter((x) => !f || fold(x.title).includes(f) || String(x.n) === q.value.trim()).map((x) => {
+        const li = el('li'), btn = el('button', 'chapter-open');
+        btn.type = 'button'; btn.dataset.ch = x.n;
+        btn.append(el('span', 'li-num', t.num(x.n)), Object.assign(el('span', 'chapter-title', x.title), { lang: 'fr' }));
+        li.append(btn);
+        return li;
+      }));
+    };
+    q.addEventListener('input', fill);
+    fill();
+    body.append(el('p', 'book-count', t.nChapters(b.chapters.length, b.chapters.at(-1).hadiths.at(-1).n)), q, ol);
+    return;
+  }
+  body.append(el('p', 'hadith-num', t.chapter(c.n)), Object.assign(el('h4', 'chapter-name', c.title), { lang: 'fr' }));
+  for (const p of c.intro) body.append(rich('p', 'chapter-intro', p, 'fr'));
+  body.append(...notesOf(c.notes));
+  const ol = el('ol', 'hadiths');
+  ol.append(...c.hadiths.map((h) => {
+    const li = el('li');
+    li.append(el('p', 'hadith-num', t.hadith(h.n)), rich('p', 'hadith-tr', h.text, 'fr'));
+    for (const m of h.more || []) li.append(rich('p', 'hadith-more', m, 'fr'));
+    li.append(...notesOf(h.notes));
+    return li;
+  }));
+  const nav = el('nav', 'sheet-nav');
+  for (const [cls, n] of [['prev', c.n - 1], ['next', c.n + 1]]) {
+    const btn = el('button', `chapter-step ${cls}-ch`, n >= 1 && n <= b.chapters.length ? t.chapter(n) : '');
+    btn.type = 'button'; btn.dataset.ch = n; btn.disabled = n < 1 || n > b.chapters.length;
+    nav.append(btn);
+  }
+  body.append(ol, nav);
+}
+$('.view-books').addEventListener('click', (e) => {
+  const b = e.target.closest('button, .retry');
+  if (!b) return;
+  if (b.classList.contains('retry')) return renderBooks();
+  if (b.classList.contains('book-open')) openBook(b.dataset.id);
+  else if (b.classList.contains('book-back')) openBook(shelf.ch ? shelf.id : null);
+  else if (b.dataset.ch) openBook(shelf.id, Number(b.dataset.ch));
 });
 
 // ---- where the reader stopped: the first verse still on screen ----
@@ -472,14 +591,15 @@ for (const row of $$('.modes-row')) {
 const tafsirs = {};
 const shownTr = () => (mode.main === 'ar' ? mode.sub : mode.main);
 const tafsirLang = () => (shownTr() === 'fr' || (shownTr() !== 'en' && lang === 'fr') ? 'fr' : 'ar');
-function loadTafsir(k) {
-  // the single-file copy carries the tafsir inside the page; the website fetches it the first time it is needed
-  const inline = document.getElementById(`tafsir-${k}`);
-  tafsirs[k] ??= inline ? Promise.resolve(JSON.parse(inline.textContent))
-    : fetch(`${import.meta.env.BASE_URL}tafsir-${k}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
-  tafsirs[k].catch(() => { delete tafsirs[k]; }); // let a later touch try again
-  return tafsirs[k];
+// the single-file copy carries these files inside the page; the website fetches each the first time it is needed
+function loadData(name) {
+  const inline = document.getElementById(name);
+  tafsirs[name] ??= inline ? Promise.resolve(JSON.parse(inline.textContent))
+    : fetch(`${import.meta.env.BASE_URL}${name}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  tafsirs[name].catch(() => { delete tafsirs[name]; }); // let a later touch try again
+  return tafsirs[name];
 }
+const loadTafsir = (k) => loadData(`tafsir-${k}`);
 function extraPart(title, text, k) {
   const h = document.createElement('p'); h.className = 'extra-title'; h.textContent = title; h.lang = lang; h.dir = root.dir;
   const p = document.createElement('p'); p.className = `extra-text t-${k}`; p.lang = LANG[k] || k; p.dir = k === 'ar' ? 'rtl' : 'ltr'; p.textContent = text;

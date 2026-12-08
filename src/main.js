@@ -9,7 +9,6 @@ import { createAmbience } from './ambience.js';
 import surahs from './data/surahs.json';
 import verses from './data/verses.json';
 import juz from './data/juz.json';
-import aims from './data/objectives.json';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -301,13 +300,8 @@ function sideShift(panel) {
   return (panelOnRight ? -1 : 1) * panel.offsetWidth / 2;
 }
 function fillSheet() {
-  $('.aims').hidden = juzOpen >= 0;
   if (juzOpen >= 0) return fillJuzSheet();
   const i = current, s = surahs[i];
-  // the surah's objectives as al-Mukhtasar gives them: the Arabic always, its French translation for French readers
-  $('.aims-ar').textContent = aims[i].ar;
-  $('.aims-fr').textContent = aims[i].fr;
-  $('.aims-fr').hidden = !(lang === 'fr' || shownTr() === 'fr');
   $('.sheet-num').textContent = t.surah(s.n);
   $('.sheet-ar').textContent = s.name;
   $('.sheet-tr').textContent = s.translit;
@@ -468,7 +462,6 @@ for (const row of $$('.modes-row')) {
     if (!b) return;
     mode[row.dataset.key] = b.dataset.v;
     save('lecture', mode);
-    fillSheet(); // the objectives' French line follows the translation chosen
     renderVerses();
   });
 }

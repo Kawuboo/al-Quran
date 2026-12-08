@@ -8,8 +8,18 @@ const S = 10;
 export const INTRO_SECONDS = 4.2;
 
 const NOISE = /* glsl */ `
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+// Hashes without sin(): phone GPUs compute sin() of large numbers imprecisely, which shows up
+// as a grid in the sky. These stay random on every GPU (after Dave Hoskins, "Hash without Sine").
+float hash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+vec2 hash2(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
 float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
@@ -36,6 +46,7 @@ ${NOISE}
 
 float starLayer(vec2 p, float cell, float density, float t) {
   vec2 c = floor(p / cell), f = p / cell - c;
+  c = mod(c, 1024.0);
   float h = hash(c + cell);
   if (h > density) return 0.0;
   vec2 pos = 0.05 + 0.9 * hash2(c + 3.7 * cell);
@@ -93,7 +104,7 @@ void main() {
   }
 
   // subtle grain avoids banding in the dark gradient
-  col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
+  col += (hash(mod(floor(gl_FragCoord.xy), 1024.0)) - 0.5) / 255.0;
   gl_FragColor = vec4(col, 1.0);
 }`;
 

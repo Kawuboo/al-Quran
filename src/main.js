@@ -24,7 +24,8 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 let sky = null;
-let current = -1;
+let current = -1; // the open surah, or the first surah of the open juz
+let juzOpen = -1; // the open juz (0-29), or -1 when a whole surah is open
 // first visit: Arabic or English browsers get their language, everyone else French
 const guess = { ar: 'ar', en: 'en' }[(navigator.language || '').slice(0, 2)] || 'fr';
 let lang = ['fr', 'en', 'ar'].includes(load('langue')) ? load('langue') : guess;
@@ -60,7 +61,7 @@ function setLang(l) {
   renderJuz();
   fillResume();
   fillNames();
-  if (current >= 0) { fillSheet(current); if (wide()) slideName(sideShift(sheet)); }
+  if (current >= 0) { fillSheet(); renderVerses(); if (wide()) slideName(sideShift(sheet)); }
   else if (!list.hidden && wide()) slideName(sideShift(list));
 }
 $('.langs').addEventListener('click', (e) => { const b = e.target.closest('button[data-lang]'); if (b) setLang(b.dataset.lang); });
@@ -85,21 +86,27 @@ function setRead(n, on) {
   updateCount();
   renderList();
   fillNames();
-  if (current === n - 1) fillReadToggle();
+  if (current >= 0) fillReadToggle();
+}
+const isDone = () => (juzOpen >= 0 ? juzRead.has(juzOpen + 1) : read.has(current + 1));
+function setDone(on) {
+  if (juzOpen < 0) return setRead(current + 1, on);
+  setJuzRead(juzOpen + 1, on);
+  fillReadToggle();
 }
 function fillReadToggle() {
-  const n = current + 1, b = $('.read-toggle');
-  b.textContent = read.has(n) ? t.unmark : t.markRead;
-  b.classList.toggle('done', read.has(n));
+  const b = $('.read-toggle');
+  b.textContent = isDone() ? t.unmark : t.markRead;
+  b.classList.toggle('done', isDone());
 }
-$('.read-toggle').addEventListener('click', () => setRead(current + 1, !read.has(current + 1)));
+$('.read-toggle').addEventListener('click', () => setDone(!isDone()));
 // A surah counts as read once its last verse has been on screen and it has been open a few seconds.
 let openedAt = 0, readTimer = 0;
 new IntersectionObserver(([e]) => {
   clearTimeout(readTimer);
-  if (!e.isIntersecting || current < 0 || read.has(current + 1)) return;
-  const n = current + 1;
-  readTimer = setTimeout(() => current === n - 1 && setRead(n, true), Math.max(1500, 5000 - (performance.now() - openedAt)));
+  if (!e.isIntersecting || current < 0 || isDone()) return;
+  const was = `${current}/${juzOpen}`;
+  readTimer = setTimeout(() => was === `${current}/${juzOpen}` && setDone(true), Math.max(1500, 5000 - (performance.now() - openedAt)));
 }, { root: sheet }).observe($('.read-row'));
 
 // ---- the list of surahs, with search ----
@@ -145,13 +152,30 @@ $('.found-list').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (b) openAt(Number(b.dataset.s), Number(b.dataset.v));
 });
-function openAt(i, v) {
+function openAt(i, v, k = -1) {
   closeList(false);
-  show(i);
-  goToVerse(v);
+  if (k >= 0) showJuz(k); else show(i);
+  goToVerse(i + 1, v);
 }
 
 // ---- juz and the 30-day plan ----
+// A juz as pieces of surahs: [{ i (0-based surah), from, to }] with 1-based verses, ends included.
+function juzParts(k) {
+  const [s0, v0] = juz[k];
+  const [s1, v1] = k < 29 ? juz[k + 1] : [115, 1];
+  const parts = [];
+  for (let i = s0 - 1; i < s1 && i < 114; i++) {
+    const from = i === s0 - 1 ? v0 : 1;
+    const to = i === s1 - 1 ? v1 - 1 : surahs[i].verses;
+    if (to >= from) parts.push({ i, from, to });
+  }
+  return parts;
+}
+function juzSpan(k) {
+  const parts = juzParts(k), a = parts[0], b = parts[parts.length - 1];
+  if (a === b) return t.at(nameOf(surahs[a.i]), `${a.from}–${a.to}`);
+  return t.range(t.at(nameOf(surahs[a.i]), a.from), t.at(nameOf(surahs[b.i]), b.to));
+}
 const savedJuz = load('juzLus', []);
 const juzRead = new Set((Array.isArray(savedJuz) ? savedJuz : []).filter((n) => Number.isInteger(n) && n >= 1 && n <= 30));
 let plan = load('plan', null); // { start: local midnight in ms }
@@ -175,7 +199,8 @@ function renderJuz() {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'juz-open' + (juzRead.has(k + 1) ? ' is-read' : ''); b.dataset.k = k;
     const num = document.createElement('span'); num.className = 'li-num'; num.textContent = t.juz(k + 1);
-    const from = document.createElement('span'); from.className = 'li-tr'; from.textContent = t.from(nameOf(surahs[s - 1]), v);
+    const from = document.createElement('span'); from.className = 'li-tr'; // each end stays on one line; only the arrow may wrap
+    from.replaceChildren(...juzSpan(k).split(/( [→←] )/).map((x, j) => (j % 2 ? x : Object.assign(document.createElement('span'), { className: 'end-of', textContent: x }))));
     const day = document.createElement('span'); day.className = 'juz-today'; day.textContent = today === k + 1 ? t.today : '';
     b.append(num, from, day);
     const mark = document.createElement('button');
@@ -191,16 +216,20 @@ function renderJuz() {
 $('.view-juz').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.classList.contains('juz-open')) { const [s, v] = juz[b.dataset.k]; openAt(s - 1, v); return; }
+  if (b.classList.contains('juz-open')) { closeList(false); showJuz(Number(b.dataset.k)); return; }
   if (b.classList.contains('plan-start')) { plan = { start: midnight() }; save('plan', plan); }
   if (b.classList.contains('plan-stop')) { plan = null; save('plan', null); }
   if (b.classList.contains('juz-mark')) {
     const n = Number(b.dataset.k) + 1;
-    if (juzRead.has(n)) juzRead.delete(n); else juzRead.add(n);
-    save('juzLus', [...juzRead].sort((a, c) => a - c));
+    setJuzRead(n, !juzRead.has(n));
   }
   renderJuz();
 });
+function setJuzRead(n, on) {
+  if (on) juzRead.add(n); else juzRead.delete(n);
+  save('juzLus', [...juzRead].sort((a, c) => a - c));
+  renderJuz();
+}
 $('.tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -218,22 +247,22 @@ function fillResume() {
   root.classList.toggle('has-resume', ok);
   if (ok) $('.resume').textContent = t.resume(nameOf(s), pos.v);
 }
-$('.resume').addEventListener('click', () => openAt(pos.s - 1, pos.v));
+$('.resume').addEventListener('click', () => openAt(pos.s - 1, pos.v, Number.isInteger(pos.j) && pos.j >= 0 && pos.j < 30 ? pos.j : -1));
 let posTick = 0;
 sheet.addEventListener('scroll', () => {
   cancelAnimationFrame(posTick);
   posTick = requestAnimationFrame(() => {
     if (current < 0) return;
     const top = sheet.getBoundingClientRect().top + 60;
-    const k = [...$('.verses').children].findIndex((li) => li.getBoundingClientRect().bottom > top);
-    if (k < 0) return;
-    pos = { s: current + 1, v: k + 1 };
+    const li = $$('.verses li[data-v]').find((el) => el.getBoundingClientRect().bottom > top);
+    if (!li) return;
+    pos = { s: Number(li.dataset.s), v: Number(li.dataset.v), j: juzOpen };
     save('position', pos);
   });
 }, { passive: true });
-function goToVerse(v) {
-  const li = $('.verses').children[v - 1];
-  if (!li || v === 1) return;
+function goToVerse(s, v) {
+  const li = $(`.verses li[data-s="${s}"][data-v="${v}"]`);
+  if (!li || li === $('.verses li[data-v]')) return; // already at the top
   sheet.scrollTop += li.getBoundingClientRect().top - sheet.getBoundingClientRect().top - 24;
   li.classList.remove('here'); void li.offsetWidth; li.classList.add('here');
 }
@@ -269,8 +298,9 @@ function sideShift(panel) {
   const panelOnRight = (panel === sheet) !== (root.dir === 'rtl');
   return (panelOnRight ? -1 : 1) * panel.offsetWidth / 2;
 }
-function fillSheet(i) {
-  const s = surahs[i];
+function fillSheet() {
+  if (juzOpen >= 0) return fillJuzSheet();
+  const i = current, s = surahs[i];
   $('.sheet-num').textContent = t.surah(s.n);
   $('.sheet-ar').textContent = s.name;
   $('.sheet-tr').textContent = s.translit;
@@ -286,10 +316,34 @@ function fillSheet(i) {
   $('.next').setAttribute('aria-label', next ? t.next(next.translit) : '');
   fillReadToggle();
 }
+function fillJuzSheet() {
+  const k = juzOpen, parts = juzParts(k);
+  $('.sheet-num').textContent = t.juz(k + 1);
+  $('.sheet-ar').textContent = `الجزء ${arDigits(k + 1)}`;
+  $('.sheet-tr').textContent = juzSpan(k);
+  $('.sheet-mean').textContent = '';
+  $('.sheet-verses').textContent = t.verses(parts.reduce((a, p) => a + p.to - p.from + 1, 0));
+  $('.sheet-place').textContent = '';
+  $('.prev').disabled = k === 0;
+  $('.next').disabled = k === 29;
+  $('.prev-name').textContent = k > 0 ? t.juz(k) : '';
+  $('.next-name').textContent = k < 29 ? t.juz(k + 2) : '';
+  $('.prev').setAttribute('aria-label', k > 0 ? t.juz(k) : '');
+  $('.next').setAttribute('aria-label', k < 29 ? t.juz(k + 2) : '');
+  fillReadToggle();
+}
+function showJuz(k) {
+  juzOpen = k;
+  openSheet(juz[k][0] - 1);
+}
 function show(i) {
+  juzOpen = -1;
+  openSheet(i);
+}
+function openSheet(i) {
   current = i;
   openedAt = performance.now();
-  fillSheet(i);
+  fillSheet();
   const opening = sheet.hidden;
   sheet.hidden = false;
   sheet.scrollTop = 0;
@@ -304,6 +358,7 @@ function hide(slideBack = true) {
   sheet.hidden = true;
   root.classList.remove('reading');
   current = -1;
+  juzOpen = -1;
   clearTimeout(readTimer);
   fillResume();
   $('.resume').classList.add('soon');
@@ -311,8 +366,8 @@ function hide(slideBack = true) {
   if (slideBack) slideName(0);
 }
 $('.close', sheet).addEventListener('click', () => hide());
-$('.prev').addEventListener('click', () => current > 0 && show(current - 1));
-$('.next').addEventListener('click', () => current < 113 && show(current + 1));
+$('.prev').addEventListener('click', () => { if (juzOpen > 0) showJuz(juzOpen - 1); else if (juzOpen < 0 && current > 0) show(current - 1); });
+$('.next').addEventListener('click', () => { if (juzOpen >= 0) juzOpen < 29 && showJuz(juzOpen + 1); else if (current < 113) show(current + 1); });
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { hide(); closeList(); return; }
   if (sheet.hidden || e.target.closest('input')) return;
@@ -370,12 +425,28 @@ function renderVerses() {
   ol.className = `verses m-${mode.main}${flow ? ' flow' : ''}`;
   ol.lang = LANG[mode.main];
   ol.dir = mode.main === 'ar' ? 'rtl' : 'ltr';
-  ol.replaceChildren(...verses[current].map((v, j) => verseNode('li', v, j + 1)));
+  const parts = juzOpen >= 0 ? juzParts(juzOpen) : [{ i: current, from: 1, to: surahs[current].verses }];
+  ol.replaceChildren(...parts.flatMap(({ i, from, to }) => {
+    const items = verses[i].slice(from - 1, to).map((v, j) => {
+      const li = verseNode('li', v, from + j);
+      li.dataset.s = i + 1; li.dataset.v = from + j;
+      return li;
+    });
+    if (juzOpen < 0) return items;
+    const head = document.createElement('li');
+    head.className = 'part-head';
+    const name = document.createElement('span'); name.className = 'part-ar'; name.lang = 'ar'; name.dir = 'rtl'; name.textContent = surahs[i].name;
+    const sub = document.createElement('span'); sub.className = 'part-tr'; sub.textContent = `${t.surah(i + 1)} · ${surahs[i].translit}`;
+    head.append(name, sub);
+    // a surah that begins inside the juz opens with its basmala (not Al-Fatiha, where it is verse 1, nor At-Tawba)
+    if (from === 1 && i !== 0 && i !== 8) head.append(verseNode('p', verses[0][0], 0));
+    return [head, ...items];
+  }));
   // the first verses rise in one after another; the rest are below the fold anyway
   [...ol.children].slice(0, 14).forEach((li, j) => li.style.setProperty('--i', j));
   sheet.classList.remove('fresh'); void sheet.offsetWidth; sheet.classList.add('fresh');
   // Al-Fatiha's first verse is the basmala itself; At-Tawba has none.
-  bas.replaceChildren(...(current === 0 || current === 8 ? [] : [verseNode('p', verses[0][0], 0)]));
+  bas.replaceChildren(...(juzOpen >= 0 || current === 0 || current === 8 ? [] : [verseNode('p', verses[0][0], 0)]));
   bas.className = `basmala m-${mode.main}`;
   for (const row of $$('.modes-row')) {
     for (const b of $$('button', row)) b.setAttribute('aria-pressed', b.dataset.v === mode[row.dataset.key]);

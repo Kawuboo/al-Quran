@@ -18,6 +18,13 @@ jobs:
           curl -sfL "https://hadeethenc.com/api/v1/languages" -o hadith/hadeethenc-languages.json || echo "no hadeethenc"
           curl -sfL "https://hadeethenc.com/api/v1/categories/list/?language=fr" -o hadith/hadeethenc-categories-fr.json || echo "no categories"
           curl -sfL "https://hadeethenc.com/api/v1/categories/roots/?language=fr" -o hadith/hadeethenc-roots-fr.json || echo "no roots"
+          mkdir -p hadith/books
+          for e in ara-nawawi fra-nawawi eng-nawawi ara-qudsi fra-qudsi eng-qudsi; do curl -sfL "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/$e.json" -o hadith/books/$e.json || echo "no $e"; done
+          curl -sfL "https://islamcontent.com/storage/contents/495/fr-les-jardins-des-vertueux.pdf" -o hadith/books/fr-jardins-vertueux.pdf || echo "no jardins"
+          curl -sfL "https://www.hadithdujour.com/coran/40-HADITHS-QUDOUSSI.pdf" -o hadith/books/fr-40-qudsi.pdf || echo "no qudsi pdf"
+          curl -sfL "https://d1.islamhouse.com/data/fr/ih_books/single/fr-40-hadiths.pdf" -o hadith/books/fr-40-nawawi.pdf || echo "no nawawi pdf"
+          curl -sfL "https://www.hadithdujour.com/mentions.asp" -o hadith/books/hadithdujour-mentions.html || echo "no mentions"
+          curl -sfL "https://raw.githubusercontent.com/AhmedBaset/hadith-json/main/README.md" -o hadith/books/hadith-json-README.md || echo "no hj"
           ls -la hadith
       - name: Save on the hadith-data branch
         run: |

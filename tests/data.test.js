@@ -62,3 +62,13 @@ test('the translations are the QuranEnc versions credited on the site', () => {
     assert.ok(credits.includes(v), `${key} version ${v} named in the credits`);
   }
 });
+
+test('every surah has its objectives, in Arabic and French', () => {
+  const aims = JSON.parse(readFileSync(new URL('../src/data/objectives.json', import.meta.url)));
+  assert.equal(aims.length, 114);
+  aims.forEach((a, i) => {
+    assert.ok(/[\u0600-\u06FF]/.test(a.ar), `Arabic objectives of surah ${i + 1}`);
+    assert.ok(a.fr.length > 20 && !/[<>]/.test(a.fr + a.ar), `French objectives of surah ${i + 1}`);
+  });
+  assert.equal(aims[0].fr, 'Réaliser les conditions d’une parfaite servitude à Allah.');
+});

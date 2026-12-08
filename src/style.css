@@ -326,3 +326,10 @@ body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
 .verses li.playing > .t-ar, .verses li.playing > .t-fr, .verses li.playing > .t-en, .verses li.playing > .t-tr { color: #ffe2a6; text-shadow: 0 0 18px rgb(243 205 126 / 0.35); transition: color .4s, text-shadow .4s; }
 .verses:not(.m-ar) li .extra { grid-column: 1 / -1; }
 .extra .tafsir-fr { font-size: 0.95rem; }
+
+/* the surah's objectives, under its name */
+.aims { max-width: 30em; margin: 22px auto 0; }
+.aims[hidden], .aims-fr[hidden] { display: none; }
+.aims-title { margin: 0 0 6px; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); opacity: 0.8; }
+.aims-ar { margin: 0; font: 400 1.1rem/1.9 var(--ar-font); opacity: 0.9; }
+.aims-fr { margin: 6px 0 0; font-size: 0.9rem; line-height: 1.65; opacity: 0.7; }

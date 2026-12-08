@@ -90,8 +90,9 @@ body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
 :focus-visible { outline: 1px solid rgb(233 238 252 / 0.6); outline-offset: 3px; }
 
 /* below the sky */
-.foot { max-width: 640px; margin: 0 auto; padding: 56px 24px 72px; font-size: 0.9rem; line-height: 1.7; opacity: 0.7; }
-.foot .note { font-size: 1rem; }
+/* the note and the sources close the list, so the sky alone fills the page */
+.foot { margin: 48px 0 0; padding-top: 20px; border-top: 1px solid rgb(233 238 252 / 0.12); font-size: 0.8rem; line-height: 1.65; opacity: 0.6; }
+.foot .note { font-size: 0.88rem; }
 .foot a { color: inherit; }
 
 .reading .hint { visibility: hidden; }

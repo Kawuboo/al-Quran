@@ -325,3 +325,4 @@ body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
 .listen[aria-pressed="true"]::before { content: '❚❚'; font-size: 0.7em; letter-spacing: -0.1em; }
 .verses li.playing > .t-ar, .verses li.playing > .t-fr, .verses li.playing > .t-en, .verses li.playing > .t-tr { color: #ffe2a6; text-shadow: 0 0 18px rgb(243 205 126 / 0.35); transition: color .4s, text-shadow .4s; }
 .verses:not(.m-ar) li .extra { grid-column: 1 / -1; }
+.extra .tafsir-fr { font-size: 0.95rem; }

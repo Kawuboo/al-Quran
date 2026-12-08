@@ -467,14 +467,16 @@ for (const row of $$('.modes-row')) {
 }
 
 // ---- touch a verse: the translator's notes and Tafsir al-Muyassar beneath it ----
-let tafsir = null;
-function loadTafsir() {
+// French readers get al-Mukhtasar in French; everyone else al-Muyassar in Arabic (QuranEnc has no English tafsir)
+const tafsirs = {};
+const tafsirLang = () => (lang === 'fr' ? 'fr' : 'ar');
+function loadTafsir(k) {
   // the single-file copy carries the tafsir inside the page; the website fetches it the first time it is needed
-  const inline = document.getElementById('tafsir-data');
-  tafsir ??= inline ? Promise.resolve(JSON.parse(inline.textContent))
-    : fetch(`${import.meta.env.BASE_URL}tafsir.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
-  tafsir.catch(() => { tafsir = null; }); // let a later touch try again
-  return tafsir;
+  const inline = document.getElementById(`tafsir-${k}`);
+  tafsirs[k] ??= inline ? Promise.resolve(JSON.parse(inline.textContent))
+    : fetch(`${import.meta.env.BASE_URL}tafsir-${k}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  tafsirs[k].catch(() => { delete tafsirs[k]; }); // let a later touch try again
+  return tafsirs[k];
 }
 function extraPart(title, text, k) {
   const h = document.createElement('p'); h.className = 'extra-title'; h.textContent = title; h.lang = lang; h.dir = root.dir;
@@ -494,12 +496,13 @@ $('.verses').addEventListener('click', (e) => {
     const note = row[{ fr: 4, en: 5 }[k]];
     if (note) box.append(...extraPart(t.notes, note, k));
   }
-  const [h, p] = extraPart(t.tafsir, t.tafsirLoading, 'ar');
-  p.className = 'extra-text tafsir';
+  const k = tafsirLang();
+  const [h, p] = extraPart(t.tafsir, t.tafsirLoading, k);
+  p.className = `extra-text ${k === 'ar' ? 'tafsir' : 'tafsir-fr'}`;
   box.append(h, p);
   li.append(box);
   li.classList.add('open');
-  loadTafsir().then((d) => { p.textContent = d[s - 1][v - 1]; }, () => { p.textContent = t.tafsirError; p.lang = lang; p.dir = root.dir; });
+  loadTafsir(k).then((d) => { p.textContent = d[s - 1][v - 1]; }, () => { p.textContent = t.tafsirError; p.lang = lang; p.dir = root.dir; });
 });
 
 // ---- recitation, verse by verse, the verse being recited lit up ----

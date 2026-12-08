@@ -14,7 +14,7 @@ jobs:
           mkdir -p quranenc
           curl -sf "https://quranenc.com/api/v1/translations/list" -o quranenc/list-all.json || echo "no full list"
           for lang in fr en ar; do curl -sf "https://quranenc.com/api/v1/translations/list/$lang" -o "quranenc/list-$lang.json" || echo "no list $lang"; done
-          for key in french_mokhtasar english_mokhtasar english_mukhtasar english_mokhtasar_tafsir mokhtasar_english english_abridged arabic_mokhtasar; do
+          for key in french_hameedullah english_saheeh arabic_moyassar french_mokhtasar; do
             ok=1
             for s in $(seq 1 114); do
               curl -sf --retry 4 "https://quranenc.com/api/v1/translation/sura/$key/$s" -o "/tmp/$key-$s.json" || { ok=0; echo "missing $key $s"; break; }

@@ -15,7 +15,7 @@ console.log('ok', list.length);
 // Arabic text and transliteration from quran-json; translations and their notes from QuranEnc.com
 // (sources/quranenc, saved by the "QuranEnc data" workflow); the tafsir goes to its own file, loaded on demand.
 const qe = (k) => JSON.parse(readFileSync(`sources/quranenc/${k}.json`, 'utf8'));
-const qfr = qe('french_hameedullah'), qen = qe('english_saheeh'), qtf = qe('arabic_moyassar');
+const qfr = qe('french_hameedullah'), qen = qe('english_saheeh');
 const at = (src, s, i) => {
   const r = src[s.id - 1][i];
   if (Number(r.sura) !== s.id || Number(r.aya) !== i + 1) throw new Error(`QuranEnc out of order at ${s.id}:${i + 1}`);
@@ -31,6 +31,10 @@ const verses = ar.map((s) => {
 });
 writeFileSync('src/data/verses.json', JSON.stringify(verses));
 console.log('verses', verses.flat().length);
-const tafsir = ar.map((s) => qtf[s.id - 1].map((r, i) => at(qtf, s, i).translation));
-writeFileSync('public/tafsir.json', JSON.stringify(tafsir));
-console.log('tafsir', tafsir.flat().length);
+// tafsir: al-Muyassar in Arabic, and al-Mukhtasar in its French translation
+for (const [file, key] of [['ar', 'arabic_moyassar'], ['fr', 'french_mokhtasar']]) {
+  const src = qe(key);
+  const tafsir = ar.map((s) => src[s.id - 1].map((r, i) => at(src, s, i).translation));
+  writeFileSync(`public/tafsir-${file}.json`, JSON.stringify(tafsir));
+  console.log(key, tafsir.flat().length);
+}

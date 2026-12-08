@@ -43,15 +43,17 @@ test('every verse is shown exactly as in the source (6236, unchanged)', () => {
   });
 });
 
-test('Tafsir al-Muyassar: one explanation per verse, exactly as QuranEnc gives it', () => {
-  const tafsir = JSON.parse(readFileSync(new URL('../public/tafsir.json', import.meta.url)));
-  const src = QE('arabic_moyassar');
-  assert.equal(tafsir.flat().length, 6236);
-  tafsir.forEach((s, i) => s.forEach((x, j) => {
-    assert.equal(x, src[i][j].translation);
-    assert.ok(x.length > 10, `tafsir ${i + 1}:${j + 1}`);
-  }));
-});
+for (const [file, key] of [['ar', 'arabic_moyassar'], ['fr', 'french_mokhtasar']]) {
+  test(`tafsir ${key}: one explanation per verse, exactly as QuranEnc gives it`, () => {
+    const tafsir = JSON.parse(readFileSync(new URL(`../public/tafsir-${file}.json`, import.meta.url)));
+    const src = QE(key);
+    assert.equal(tafsir.flat().length, 6236);
+    tafsir.forEach((s, i) => s.forEach((x, j) => {
+      assert.equal(x, src[i][j].translation);
+      assert.ok(x.length > 10, `tafsir ${i + 1}:${j + 1}`);
+    }));
+  });
+}
 test('the translations are the QuranEnc versions credited on the site', () => {
   const list = QE('list-all').translations;
   const credits = readFileSync(new URL('../src/i18n.js', import.meta.url), 'utf8');

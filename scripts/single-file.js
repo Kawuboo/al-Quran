@@ -13,7 +13,7 @@ for (const f of readdirSync(dir)) {
 }
 if (/\.\/assets\//.test(html)) throw new Error('an asset was not inlined');
 // the tafsir and the books ride along inside the page, since a file opened by double-click cannot fetch it
-for (const name of ['tafsir-ar', 'tafsir-fr', 'book-qudsi', 'book-nawawi', 'book-jardins']) {
+for (const name of ['tafsir-ar', 'tafsir-fr', 'book-qudsi', 'book-nawawi', 'book-jardins', 'book-jardins-en']) {
   const data = readFileSync(`dist/${name}.json`, 'utf8').replace(/</g, '\\u003c');
   html = html.replace('</body>', () => `<script type="application/json" id="${name}">${data}</script></body>`);
 }

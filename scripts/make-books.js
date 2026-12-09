@@ -30,10 +30,21 @@ function splitPage(page, fn, warn) {
     const above = lines.slice(0, i).join('\n');
     if (isNote(lines[i], fn.next) && (call(fn.next).test(above) || call(fn.next, true).test(above))) { start = i; break; }
   }
+  // a note too long for its page goes on at the foot of the next one, unnumbered, after a gap
+  let more = [];
+  const first = start; // where the numbered notes begin
+  for (let i = start - 1; i >= 2; i--) {
+    if (lines[i].trim() || lines[i - 1].trim()) continue;
+    const block = lines.slice(i + 1, start).filter((l) => l.trim());
+    if (fn.last && block.length && /^[a-zàâäéèêëîïôöùûüç(]/.test(block[0].trim())) { more = block; start = i; }
+    break;
+  }
+  for (const l of more) fn.last.text = join(fn.last.text, l.trim());
+  if (more.length) fn.carried = (fn.carried || 0) + 1;
   const body = lines.slice(0, start), notes = [];
-  for (const l of lines.slice(start)) {
+  for (const l of lines.slice(first)) {
     const m = isNote(l, fn.next);
-    if (m) { notes.push({ n: fn.next++, text: m[2] || '' }); continue; }
+    if (m) { notes.push(fn.last = { n: fn.next++, text: m[2] || '' }); continue; }
     if (l.trim()) notes[notes.length - 1].text = join(notes[notes.length - 1].text, l.trim());
   }
   // the call of each note: the number glued to the end of a word
@@ -43,7 +54,7 @@ function splitPage(page, fn, warn) {
     if (i < 0) warn(`note ${n}: call not found`);
     else body[i] = body[i].replace(re, `$1[[${n}]]`);
   }
-  return { body, notes: notes.map((x) => ({ n: x.n, text: glyphs(tidy(x.text)) })) };
+  return { body, notes }; // note texts are tidied once the book is read, since a note can run onto the next page
 }
 const attach = (items, notes) => {
   for (const note of notes) {
@@ -56,6 +67,7 @@ const attach = (items, notes) => {
 function jardins(warn) {
   const pages = src('fr-jardins-vertueux.txt').split('\f');
   const fn = { next: 1 }, paras = [], notes = [];
+  shelfFn.push(fn); // to report how many notes ran onto a next page
   let expect = 1; // the next hadith number: its line always opens a paragraph, indented or not
   for (const page of pages.slice(2)) {
     if (/\.{8,}\s*\d+\s*$/m.test(page)) break; // the table of contents closes the book
@@ -72,6 +84,7 @@ function jardins(warn) {
       else last.text = join(last.text, l);
     }
   }
+  for (const x of notes) x.text = glyphs(tidy(x.text));
   const book = { opening: [], chapters: [] };
   let ch = null, nextH = 1;
   for (const p of paras) {
@@ -89,14 +102,33 @@ function jardins(warn) {
     else if (ch.hadiths.length) ch.hadiths[ch.hadiths.length - 1].more.push(text); // An-Nawawi's own remarks after a hadith
     else ch.intro.push(text);
   }
+  book.parts = liftParts(book.chapters, warn);
   // notes go with the hadith (or chapter opening) that calls them
   for (const c of book.chapters) {
-    const items = [{ text: c.intro.join('\n'), ref: c }, ...c.hadiths.map((x) => ({ text: [x.text, ...x.more].join('\n'), ref: x }))];
+    const items = [{ text: [c.part ?? '', ...c.intro].join('\n'), ref: c }, ...c.hadiths.map((x) => ({ text: [x.text, ...x.more].join('\n'), ref: x }))];
     const mine = notes.filter((x) => items.some((it) => it.text.includes(`[[${x.n}]]`)));
     for (const note of mine) (items.find((it) => it.text.includes(`[[${note.n}]]`)).ref.notes ??= []).push(note);
   }
   for (const c of book.chapters) for (const x of c.hadiths) if (!x.more.length) delete x.more;
   return book;
+}
+
+// The book's larger parts (« LES SALUTATIONS », « LE PÈLERINAGE »…) are printed in capitals at the end of the
+// chapter before them, sometimes over several lines. They become the `part` of the chapter they open.
+// `at` lists where they sit ([chapter index, hadith index or -1 for the opening, paragraph index]); without it,
+// the French capitals decide, and the places found are returned so the English can be cut at the same places.
+function liftParts(chapters, warn, at = null) {
+  const caps = (t) => !/[a-zàâäéèêëîïôöùûüœç]/.test(t.replace(/\[\[\d+\]\]/g, '')) && /[A-ZÀ-Ÿ]{3}/.test(t);
+  const found = at ?? chapters.flatMap((c, ci) => [[-1, c.intro], ...c.hadiths.map((h, hi) => [hi, h.more])]
+    .flatMap(([hi, ps]) => ps.flatMap((t, pi) => (caps(t) ? [[ci, hi, pi]] : []))));
+  for (const [ci, hi, pi] of [...found].reverse()) {
+    const c = chapters[ci], ps = hi < 0 ? c.intro : c.hadiths[hi].more;
+    const last = hi < 0 ? !c.hadiths.length : hi === c.hadiths.length - 1;
+    if (!last || !chapters[ci + 1]) warn(`part heading not at the end of chapter ${c.n}`);
+    const [t] = ps.splice(pi, 1);
+    chapters[ci + 1].part = chapters[ci + 1].part ? `${t} ${chapters[ci + 1].part}` : t;
+  }
+  return found;
 }
 
 // ---- the forty hadiths of An-Nawawi: Arabic and English from hadith-api, French by Rachid Maach ----
@@ -118,6 +150,7 @@ function nawawi(warn) {
       else if (cur) cur.text = join(cur.text, l);
     }
   }
+  for (const x of notes) x.text = glyphs(tidy(x.text));
   if (title.length) warn(`title without a hadith: ${title}`);
   attach(items, notes);
   const ar = api('ara-nawawi'), en = api('eng-nawawi');
@@ -140,10 +173,51 @@ function qudsi(warn) {
   return { intro, hadiths: fr.map((t, i) => ({ n: i + 1, ar: ar[i], fr: t, en: en[i] })) };
 }
 
+const shelfFn = [];
 const warnings = [];
 const warn = (w) => warnings.push(w);
 const out = { jardins: jardins(warn), nawawi: nawawi(warn), qudsi: qudsi(warn) };
+console.log('notes carried onto a next page:', shelfFn.reduce((a, f) => a + (f.carried || 0), 0));
 for (const [k, v] of Object.entries(out)) writeFileSync(`public/book-${k}.json`, JSON.stringify(v));
+
+// An English version of Le jardin des vertueux, machine-translated from Rachid Maach's French at the reader's
+// request (sources/books/en-jardins.json, same chapters, hadiths, remarks and notes). It takes the French
+// book's shape exactly, so the page shows it the same way; the page says it is a machine translation.
+function english(fr, warn) {
+  const en = JSON.parse(src('en-jardins.json'));
+  for (const c of en) for (const h of c.hadiths) h.more ??= [];
+  liftParts(en, warn, fr.parts); // the part headings sit where the French has them
+  const note = new Map(en.flatMap((c) => c.notes.map((x) => [x.n, x.text])));
+  const same = (a = [], b = [], what) => { if (a.length !== b.length) warn(`${what}: ${a.length} French, ${b.length} English`); };
+  same(fr.chapters, en, 'chapters');
+  const calls = (s) => (s.match(/\[\[\d+\]\]/g) || []).join();
+  const tr = (f, e, what) => { if (typeof e !== 'string' || !e.trim()) warn(`${what}: missing`); else if (calls(f) !== calls(e)) warn(`${what}: note calls differ`); return e; };
+  const notes = (ns) => ns && ns.map((x) => ({ n: x.n, text: note.get(x.n) ?? (warn(`note ${x.n}: missing`), '') }));
+  return {
+    opening: ['In the name of Allah, the Most Merciful, the Bestower of Mercy'],
+    chapters: fr.chapters.map((c, i) => {
+      const e = en[i] || {};
+      if (e.n !== c.n) warn(`chapter ${c.n}: English has ${e.n}`);
+      same(c.intro, e.intro, `chapter ${c.n} opening`); same(c.hadiths, e.hadiths, `chapter ${c.n} hadiths`);
+      return {
+        n: c.n, ...(c.part && { part: tr(c.part, e.part, `chapter ${c.n} part`) }), title: tr(c.title, e.title, `chapter ${c.n} title`),
+        intro: c.intro.map((p, j) => tr(p, e.intro?.[j], `chapter ${c.n} opening ${j}`)),
+        ...(c.notes && { notes: notes(c.notes) }),
+        hadiths: c.hadiths.map((h, j) => {
+          const eh = e.hadiths?.[j] || {};
+          if (eh.n !== h.n) warn(`hadith ${h.n}: English has ${eh.n}`);
+          same(h.more, eh.more, `hadith ${h.n} remarks`);
+          return { n: h.n, text: tr(h.text, eh.text, `hadith ${h.n}`),
+            ...(h.more && { more: h.more.map((m, k) => tr(m, eh.more?.[k], `hadith ${h.n} remark ${k}`)) }),
+            ...(h.notes && { notes: notes(h.notes) }) };
+        }),
+      };
+    }),
+  };
+}
+writeFileSync('public/book-jardins-en.json', JSON.stringify(english(out.jardins, warn)));
+delete out.jardins.parts;
+writeFileSync('public/book-jardins.json', JSON.stringify(out.jardins));
 if (warnings.length) { console.error(warnings.join('\n')); process.exitCode = 1; }
 console.log('jardins', out.jardins.chapters.length, 'chapters', out.jardins.chapters.reduce((a, c) => a + c.hadiths.length, 0), 'hadiths;',
   'nawawi', out.nawawi.hadiths.length, '; qudsi', out.qudsi.hadiths.length);

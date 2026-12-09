@@ -260,7 +260,7 @@ function notesOf(notes) {
   if (!notes?.length) return [];
   const box = el('div', 'book-notes');
   box.append(el('p', 'extra-title', t.bookNotes));
-  for (const x of notes) box.append(rich('p', 'book-note', `${x.n}. ${x.text}`, 'fr'));
+  for (const x of notes) box.append(rich('p', 'book-note', `${x.n}. ${x.text}`, lang === 'en' ? 'en' : 'fr'));
   return [box];
 }
 function openBook(id, ch = null) {
@@ -289,7 +289,8 @@ function renderBooks() {
   const head = [back, el('h3', 'book-name', t.books[id][0]), el('p', 'book-by', t.books[id][1])];
   const body = el('div', 'book-body', t.bookLoading);
   view.replaceChildren(...head, body);
-  loadData(`book-${id}`).then((b) => {
+  // Le jardin des vertueux in English is the machine translation the site's owner asked for; the page says so
+  loadData(`book-${id}${id === 'jardins' && lang === 'en' ? '-en' : ''}`).then((b) => {
     if (shelf.id !== id) return;
     body.textContent = '';
     if (id === 'jardins') return fillJardins(body, b);
@@ -309,7 +310,8 @@ function renderBooks() {
   }, () => { if (shelf.id === id) { body.textContent = t.bookError; body.classList.add('retry'); } });
 }
 function fillJardins(body, b) {
-  // only Rachid Maach's French translation is free to share, so every interface shows it, and says so
+  const book = lang === 'en' ? 'en' : 'fr';
+  // French in French and Arabic, the machine translation in English; both say what they are
   if (t.frOnly) body.append(el('p', 'book-only', t.frOnly));
   const c = b.chapters[shelf.ch - 1];
   if (!c) {
@@ -317,12 +319,14 @@ function fillJardins(body, b) {
     const ol = el('ol', 'chapters');
     const fill = () => {
       const f = fold(q.value);
-      ol.replaceChildren(...b.chapters.filter((x) => !f || fold(x.title).includes(f) || String(x.n) === q.value.trim()).map((x) => {
+      ol.replaceChildren(...b.chapters.filter((x) => !f || fold(x.title).includes(f) || String(x.n) === q.value.trim()).flatMap((x) => {
         const li = el('li'), btn = el('button', 'chapter-open');
+        // the book's larger parts head their first chapter, unless a search has picked chapters out
+        const part = x.part && !f ? [Object.assign(rich('li', 'book-part', x.part.replace(/\[\[\d+\]\]/g, ''), book))] : [];
         btn.type = 'button'; btn.dataset.ch = x.n;
-        btn.append(el('span', 'li-num', t.num(x.n)), Object.assign(el('span', 'chapter-title', x.title), { lang: 'fr' }));
+        btn.append(el('span', 'li-num', t.num(x.n)), Object.assign(el('span', 'chapter-title', x.title), { lang: book }));
         li.append(btn);
-        return li;
+        return [...part, li];
       }));
     };
     q.addEventListener('input', fill);
@@ -330,14 +334,15 @@ function fillJardins(body, b) {
     body.append(el('p', 'book-count', t.nChapters(b.chapters.length, b.chapters.at(-1).hadiths.at(-1).n)), q, ol);
     return;
   }
-  body.append(el('p', 'hadith-num', t.chapter(c.n)), Object.assign(el('h4', 'chapter-name', c.title), { lang: 'fr' }));
-  for (const p of c.intro) body.append(rich('p', 'chapter-intro', p, 'fr'));
+  if (c.part) body.append(rich('p', 'book-part', c.part, book));
+  body.append(el('p', 'hadith-num', t.chapter(c.n)), Object.assign(el('h4', 'chapter-name', c.title), { lang: book }));
+  for (const p of c.intro) body.append(rich('p', 'chapter-intro', p, book));
   body.append(...notesOf(c.notes));
   const ol = el('ol', 'hadiths');
   ol.append(...c.hadiths.map((h) => {
     const li = el('li');
-    li.append(el('p', 'hadith-num', t.hadith(h.n)), rich('p', 'hadith-tr', h.text, 'fr'));
-    for (const m of h.more || []) li.append(rich('p', 'hadith-more', m, 'fr'));
+    li.append(el('p', 'hadith-num', t.hadith(h.n)), rich('p', 'hadith-tr', h.text, book));
+    for (const m of h.more || []) li.append(rich('p', 'hadith-more', m, book));
     li.append(...notesOf(h.notes));
     return li;
   }));

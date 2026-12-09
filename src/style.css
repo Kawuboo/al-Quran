@@ -364,3 +364,4 @@ body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
 .book-note { margin: 0 0 6px; font-size: 0.85rem; line-height: 1.65; opacity: 0.75; }
 .retry { cursor: pointer; text-decoration: underline; }
 .view-books .sheet-nav { margin-top: 10px; }
+.book-part { margin: 26px 0 6px; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); opacity: 0.9; list-style: none; }

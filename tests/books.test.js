@@ -17,7 +17,7 @@ test('Le jardin des vertueux: 372 chapters, hadiths 1 to 1896 in order', () => {
 });
 test('Le jardin des vertueux: its 142 notes, each beside the text that calls it', () => {
   const b = book('jardins');
-  const owners = b.chapters.flatMap((c) => [{ text: c.intro.join(' '), notes: c.notes }, ...c.hadiths.map((h) => ({ text: [h.text, ...(h.more || [])].join(' '), notes: h.notes }))]);
+  const owners = b.chapters.flatMap((c) => [{ text: [c.part ?? '', ...c.intro].join(' '), notes: c.notes }, ...c.hadiths.map((h) => ({ text: [h.text, ...(h.more || [])].join(' '), notes: h.notes }))]);
   const ns = owners.flatMap((o) => (o.notes || []).map((x) => { assert.ok(o.text.includes(`[[${x.n}]]`), `call ${x.n}`); return x.n; }));
   assert.deepEqual(ns, Array.from({ length: 142 }, (_, i) => i + 1));
 });
@@ -53,4 +53,32 @@ test('forty hadith qudsi: 40, French exactly as published', () => {
   for (const h of b.hadiths) for (const k of ['ar', 'fr', 'en']) assert.ok(h[k]?.length > 5, `${h.n} ${k}`);
   const src = read('sources/books/fr-40-qudsi.txt').replace(/Hadith Qudsi \d+\s*:/g, '');
   assert.equal(letters(b.intro + b.hadiths.map((h) => h.fr).join('')), letters(src));
+});
+
+test('Le jardin des vertueux in English: same chapters, hadiths, remarks, notes, honorifics and verse references', () => {
+  const fr = book('jardins'), en = JSON.parse(read('public/book-jardins-en.json'));
+  const count = (s, r) => (s.match(r) || []).length;
+  const same = (f, e, where) => {
+    assert.ok(typeof e === 'string' && e.trim(), `${where}: missing`);
+    for (const r of [/\[\[\d+\]\]/g, /ﷺ/g, /رضي الله عنه/g, /عليه السلام/g, /\(\d+, [\d-]+\)/g]) assert.equal(count(e, r), count(f, r), `${where} ${r}`);
+  };
+  assert.equal(en.chapters.length, fr.chapters.length);
+  fr.chapters.forEach((c, i) => {
+    const e = en.chapters[i];
+    assert.equal(e.n, c.n);
+    same(c.title, e.title, `chapter ${c.n}`);
+    if (c.part) same(c.part, e.part, `part ${c.n}`); else assert.equal(e.part, undefined);
+    assert.equal(e.intro.length, c.intro.length);
+    c.intro.forEach((p, j) => same(p, e.intro[j], `chapter ${c.n} opening`));
+    assert.deepEqual((e.notes || []).map((x) => x.n), (c.notes || []).map((x) => x.n));
+    assert.deepEqual(e.hadiths.map((h) => h.n), c.hadiths.map((h) => h.n));
+    c.hadiths.forEach((h, j) => {
+      const eh = e.hadiths[j];
+      same(h.text, eh.text, `hadith ${h.n}`);
+      assert.equal((eh.more || []).length, (h.more || []).length, `hadith ${h.n} remarks`);
+      (h.more || []).forEach((m, k) => same(m, eh.more[k], `hadith ${h.n} remark`));
+      assert.deepEqual((eh.notes || []).map((x) => x.n), (h.notes || []).map((x) => x.n));
+      (h.notes || []).forEach((x, k) => same(x.text, eh.notes[k].text, `note ${x.n}`));
+    });
+  });
 });

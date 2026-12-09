@@ -527,8 +527,12 @@ function line(k, text) {
   el.className = `t-${k}`;
   el.lang = LANG[k];
   el.dir = k === 'ar' ? 'rtl' : 'ltr';
-  el.textContent = text;
+  withCalls(el, text);
   return el;
+}
+// The translators' note numbers, written [437] in their text, are shown small and raised; the words stay as published.
+function withCalls(el, text) {
+  for (const [j, part] of String(text).split(/\[(\d+)\]/).entries()) el.append(j % 2 ? Object.assign(document.createElement('sup'), { className: 'call', textContent: part }) : part);
 }
 // One verse (or the basmala when num is 0) in the current mode.
 function verseNode(tag, v, num) {
@@ -607,7 +611,7 @@ function loadData(name) {
 const loadTafsir = (k) => loadData(`tafsir-${k}`);
 function extraPart(title, text, k) {
   const h = document.createElement('p'); h.className = 'extra-title'; h.textContent = title; h.lang = lang; h.dir = root.dir;
-  const p = document.createElement('p'); p.className = `extra-text t-${k}`; p.lang = LANG[k] || k; p.dir = k === 'ar' ? 'rtl' : 'ltr'; p.textContent = text;
+  const p = document.createElement('p'); p.className = `extra-text t-${k}`; p.lang = LANG[k] || k; p.dir = k === 'ar' ? 'rtl' : 'ltr'; withCalls(p, text);
   return [h, p];
 }
 $('.verses').addEventListener('click', (e) => {

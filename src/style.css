@@ -359,7 +359,7 @@ body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
 .hadith-ar { margin: 0 0 10px; font: 400 1.35rem/2.1 var(--ar-font); white-space: pre-line; }
 .hadith-tr { margin: 0; font-size: 1.02rem; line-height: 1.8; }
 .hadith-more { margin: 10px 0 0; font-size: 0.95rem; line-height: 1.75; opacity: 0.75; font-style: italic; }
-.call { font-size: 0.65em; color: var(--gold); margin-inline-start: 1px; }
+.call { font-size: 0.65em; line-height: 0; vertical-align: super; color: var(--gold); opacity: 0.8; margin-inline-start: 1px; }
 .book-notes { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid rgb(233 238 252 / 0.12); }
 .book-note { margin: 0 0 6px; font-size: 0.85rem; line-height: 1.65; opacity: 0.75; }
 .retry { cursor: pointer; text-decoration: underline; }

@@ -62,3 +62,14 @@ test('the translations are the QuranEnc versions credited on the site', () => {
     assert.ok(credits.includes(v), `${key} version ${v} named in the credits`);
   }
 });
+test('tafsir en: one English explanation per verse, beside the Arabic it translates', () => {
+  const ar = JSON.parse(readFileSync(new URL('../public/tafsir-ar.json', import.meta.url)));
+  const en = JSON.parse(readFileSync(new URL('../public/tafsir-en.json', import.meta.url)));
+  assert.deepEqual(en.map((s) => s.length), ar.map((s) => s.length));
+  en.forEach((s, i) => s.forEach((x, j) => {
+    assert.ok(typeof x === 'string' && x.length > 10, `tafsir en ${i + 1}:${j + 1}`);
+    assert.ok(!/[ء-ي]/.test(x.replace(/ﷺ/g, '')), `Arabic left in ${i + 1}:${j + 1}`);
+    // verses that share one Arabic explanation share one English one
+    if (j && ar[i][j] === ar[i][j - 1]) assert.equal(x, s[j - 1], `${i + 1}:${j + 1}`);
+  }));
+});

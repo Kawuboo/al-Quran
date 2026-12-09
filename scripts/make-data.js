@@ -38,3 +38,11 @@ for (const [file, key] of [['ar', 'arabic_moyassar'], ['fr', 'french_mokhtasar']
   writeFileSync(`public/tafsir-${file}.json`, JSON.stringify(tafsir));
   console.log(key, tafsir.flat().length);
 }
+// al-Muyassar in English: a machine translation of the Arabic, made at the site owner's request
+// (sources/muyassar-en.json, one { s, v, en } per verse); the page labels it as such.
+const muyassarEn = JSON.parse(readFileSync('sources/muyassar-en.json', 'utf8'));
+const tafsirEn = ar.map((s) => Array.from({ length: s.total_verses }, () => null));
+for (const { s, v, en } of muyassarEn) tafsirEn[s - 1][v - 1] = en;
+if (tafsirEn.flat().some((x) => !x)) throw new Error('muyassar-en: a verse has no English');
+writeFileSync('public/tafsir-en.json', JSON.stringify(tafsirEn));
+console.log('muyassar en', tafsirEn.flat().length);

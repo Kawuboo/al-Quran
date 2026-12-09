@@ -599,7 +599,8 @@ for (const row of $$('.modes-row')) {
 // al-Muyassar in Arabic otherwise (QuranEnc publishes no English tafsir).
 const tafsirs = {};
 const shownTr = () => (mode.main === 'ar' ? mode.sub : mode.main);
-const tafsirLang = () => (shownTr() === 'fr' || (shownTr() !== 'en' && lang === 'fr') ? 'fr' : 'ar');
+// English: al-Muyassar machine-translated at the site owner's request (QuranEnc has no English tafsir); the title says so
+const tafsirLang = () => { const k = shownTr() || lang; return k === 'fr' || k === 'en' ? k : 'ar'; };
 // the single-file copy carries these files inside the page; the website fetches each the first time it is needed
 function loadData(name) {
   const inline = document.getElementById(name);
@@ -628,8 +629,7 @@ $('.verses').addEventListener('click', (e) => {
     if (note) box.append(...extraPart(t.notes, note, k));
   }
   const k = tafsirLang();
-  const [h, p] = extraPart(k === 'fr' ? t.tafsirFr : t.tafsirAr, t.tafsirLoading, k);
-  if (k === 'ar' && shownTr() === 'en') h.textContent += ` · ${t.noEnTafsir}`;
+  const [h, p] = extraPart({ fr: t.tafsirFr, en: t.tafsirEn, ar: t.tafsirAr }[k], t.tafsirLoading, k);
   p.className = `extra-text ${k === 'ar' ? 'tafsir' : 'tafsir-fr'}`;
   box.append(h, p);
   li.append(box);

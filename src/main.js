@@ -9,6 +9,9 @@ import { createAmbience } from './ambience.js';
 import surahs from './data/surahs.json';
 import verses from './data/verses.json';
 import juz from './data/juz.json';
+import asma from './data/names.json';
+import { grid, streak, dayKey } from './activity.js';
+import { startRound, current as cardNow, mark, undo, counts, again, toLearn, choices, clean } from './learn.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -61,6 +64,9 @@ function setLang(l) {
   renderList();
   renderJuz();
   if (!$('.view-books').hidden) renderBooks();
+  if (!list.hidden) renderActivity();
+  renderAsma();
+  if (!study.hidden) renderStudy();
   fillResume();
   fillNames();
   if (current >= 0) { fillSheet(); renderVerses(); if (wide()) slideName(sideShift(sheet)); }
@@ -239,6 +245,7 @@ $('.tabs').addEventListener('click', (e) => {
   $('.view-surahs').hidden = b.dataset.view !== 'surahs';
   $('.view-juz').hidden = b.dataset.view !== 'juz';
   $('.view-books').hidden = b.dataset.view !== 'books';
+  $('.view-asma').hidden = b.dataset.view !== 'asma';
   list.classList.toggle('in-book', b.dataset.view === 'books' && !!shelf.id);
   if (wide()) slideName(sideShift(list));
   if (b.dataset.view === 'books') renderBooks();
@@ -247,7 +254,7 @@ $('.tabs').addEventListener('click', (e) => {
 // ---- the library: hadith collections, read inside the list ----
 // The texts are shown as published; [[n]] marks where a translator's note is called.
 const BOOKS = ['qudsi', 'nawawi', 'jardins'];
-const shelf = load('livre', {}); // the book (and chapter) last open, to come back to it
+const shelf = ((x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}))(load('livre', {})); // the book (and chapter) last open, to come back to it
 if (!BOOKS.includes(shelf.id)) { shelf.id = null; shelf.ch = null; }
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
 function rich(tag, cls, text, l) {
@@ -363,6 +370,298 @@ $('.view-books').addEventListener('click', (e) => {
   else if (b.dataset.ch) openBook(shelf.id, Number(b.dataset.ch));
 });
 
+// ---- the 99 names of Allah: Arabic and transliteration, the meaning beneath; touch a name for its explanation ----
+// French or English follows the interface; the Arabic interface shows the French, as the library does.
+const asmaLang = () => (lang === 'en' ? 'en' : 'fr');
+function renderAsma() {
+  const q = fold($('.asma-search').value), k = asmaLang();
+  const items = asma.filter((x) => !q || String(x.n) === $('.asma-search').value.trim() || [x.ar, x.tr, x.fr, x.en].some((s) => fold(s).includes(q))).map((x) => {
+    const li = el('li'), b = el('button', 'asma-open');
+    b.type = 'button'; b.dataset.n = x.n; b.setAttribute('aria-expanded', 'false');
+    b.append(el('span', 'li-num', t.num(x.n)), Object.assign(el('span', 'li-tr', x.tr), { lang: 'ar-Latn' }),
+      Object.assign(el('span', 'li-mean', x[k]), { lang: k }), Object.assign(el('span', 'li-ar', x.ar), { lang: 'ar', dir: 'rtl' }));
+    li.append(b);
+    return li;
+  });
+  $('.asma-list').replaceChildren(...items);
+  $('.asma-none').hidden = items.length > 0;
+  $('.asma-search').placeholder = t.asmaSearch;
+  $('.asma-search').setAttribute('aria-label', t.asmaSearch);
+}
+$('.asma-search').addEventListener('input', renderAsma);
+$('.asma-list').addEventListener('click', (e) => {
+  const b = e.target.closest('.asma-open');
+  if (!b) return;
+  const li = b.parentElement, old = $('.extra', li);
+  b.setAttribute('aria-expanded', !old);
+  if (old) return old.remove();
+  const x = asma[b.dataset.n - 1], k = asmaLang(), other = k === 'fr' ? 'en' : 'fr';
+  const box = el('div', 'extra');
+  box.append(Object.assign(el('p', 'extra-text', x[k === 'fr' ? 'dfr' : 'den']), { lang: k, dir: 'ltr' }),
+    Object.assign(el('p', 'asma-other', t.asmaOther[other](x[other])), { lang: other }));
+  li.append(box);
+});
+
+// ---- studying, full screen: sets of cards, gone through as with Quizlet's flashcards, and a quiz ----
+// One set for now (the 99 names); another set only needs an entry in SETS.
+const study = $('.study');
+const SETS = {
+  asma: {
+    items: asma,
+    title: () => t.setAsma, sub: () => t.setAsmaSub,
+    // the two sides: the Arabic name, or its meaning in the interface language (French in Arabic)
+    side: (x, which) => {
+      const k = asmaLang();
+      const box = el('div', 'side');
+      if (which === 'ar') box.append(el('p', 'side-num', t.num(x.n)), Object.assign(el('p', 'side-ar', x.ar), { lang: 'ar', dir: 'rtl' }), Object.assign(el('p', 'side-tr', x.tr), { lang: 'ar-Latn' }));
+      else box.append(Object.assign(el('p', 'side-big', x[k]), { lang: k, dir: 'ltr' }));
+      return box;
+    },
+    back: (x, front) => {
+      const k = asmaLang();
+      const box = el('div', 'side');
+      if (front !== 'ar') box.append(Object.assign(el('p', 'side-ar small', x.ar), { lang: 'ar', dir: 'rtl' }));
+      if (front !== 'ar') box.append(Object.assign(el('p', 'side-tr', x.tr), { lang: 'ar-Latn' })); // with the Arabic in front, the transliteration is already there
+      if (front === 'ar') box.append(Object.assign(el('p', 'side-mean', x[k]), { lang: k, dir: 'ltr' }));
+      box.append(Object.assign(el('p', 'side-def', x[k === 'fr' ? 'dfr' : 'den']), { lang: k, dir: 'ltr' }));
+      return box;
+    },
+    answer: (x) => x[asmaLang()],
+  },
+};
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const progress = ((x) => (isObj(x) ? x : {}))(load('etude', {})); // { [set]: { round, front, shuffle } }
+const st = { set: null, mode: 'cards', flipped: false, quiz: null };
+const ids = (id) => SETS[id].items.map((x) => x.n);
+function setState(id) {
+  if (!isObj(progress[id])) progress[id] = {}; // saved data is checked: it may come from an older version
+  const p = progress[id];
+  p.round = clean(p.round, ids(id));
+  if (!['ar', 'mean'].includes(p.front)) p.front = 'ar';
+  p.shuffle = p.shuffle === true;
+  return p;
+}
+const keep = () => save('etude', progress);
+function openStudy() {
+  hide(); closeList();
+  study.hidden = false;
+  root.classList.add('studying');
+  renderStudy();
+  $('.study-close').focus({ preventScroll: true });
+}
+function closeStudy() {
+  study.hidden = true;
+  root.classList.remove('studying');
+}
+$('.open-study').addEventListener('click', openStudy);
+$('.study-close').addEventListener('click', closeStudy);
+$('.study-back').addEventListener('click', () => { st.set = null; renderStudy(); });
+
+const btn = (cls, text, label) => { const b = el('button', cls, text); b.type = 'button'; if (label) { b.setAttribute('aria-label', label); b.title = label; } return b; };
+function renderStudy() {
+  $('.study-back').hidden = !st.set;
+  $('.study-back').textContent = t.sets;
+  $('.study-close').setAttribute('aria-label', t.close);
+  const body = $('.study-body');
+  if (!st.set) {
+    $('.study-title').textContent = t.studyOpen;
+    const ol = el('ol', 'set-list');
+    ol.append(...Object.keys(SETS).map((id) => {
+      const s = SETS[id], r = setState(id).round, li = el('li'), b = btn('set-open');
+      b.dataset.set = id;
+      b.append(el('span', 'set-title', s.title()), el('span', 'set-sub', s.sub()), el('span', 'set-progress', t.setProgress(r.hist.length, r.order.length)));
+      li.append(b);
+      return li;
+    }));
+    body.replaceChildren(el('p', 'study-intro', t.studyIntro), ol);
+    return;
+  }
+  const s = SETS[st.set], p = setState(st.set);
+  $('.study-title').textContent = s.title();
+  const modes = el('p', 'study-modes');
+  for (const m of ['cards', 'quiz']) { const b = btn('study-mode', t[m === 'cards' ? 'cards' : 'quiz']); b.dataset.mode = m; b.setAttribute('aria-pressed', st.mode === m); modes.append(b); }
+  body.replaceChildren(modes, ...(st.mode === 'cards' ? cardsView(s, p) : quizView(s, p)));
+}
+
+// Flashcards: touch to flip, swipe (or the buttons, or the arrow keys) to sort.
+function cardsView(s, p) {
+  const r = p.round, n = cardNow(r), c = counts(r), total = r.order.length;
+  const bar = el('div', 'study-bar'); bar.style.setProperty('--done', `${(r.hist.length / total) * 100}%`);
+  const tally = el('p', 'tally');
+  tally.append(Object.assign(el('span', 'tally-learn', String(c.learn)), { title: t.stillLearning }), el('span', 'tally-pos', t.step(Math.min(r.hist.length + 1, total), total)), Object.assign(el('span', 'tally-know', String(c.know)), { title: t.know }));
+  const labels = el('p', 'tally-labels');
+  labels.append(el('span', '', t.stillLearning), el('span', '', t.know));
+  if (n === undefined) return [bar, tally, labels, endView(r)];
+  const x = s.items[n - 1];
+  const card = btn('flash' + (st.flipped ? ' flipped' : ''), null, t.flipHint);
+  const inner = el('div', 'flash-inner');
+  const front = el('div', 'flash-face flash-front'), back = el('div', 'flash-face flash-back');
+  front.append(s.side(x, p.front)); back.append(s.back(x, p.front));
+  front.append(el('span', 'flash-tip', t.flipHint));
+  inner.append(front, back, el('span', 'stamp stamp-know', t.know), el('span', 'stamp stamp-learn', t.stillLearning));
+  card.append(inner);
+  const row = el('p', 'flash-row');
+  row.append(btn('round-btn learn-no', '✕', t.stillLearning), btn('round-btn learn-undo', '↶', t.undo), btn('round-btn learn-yes', '✓', t.know));
+  $('.learn-undo', row).disabled = !r.hist.length;
+  const opts = el('p', 'study-opts');
+  const front2 = btn('opt-toggle opt-front', t.frontIs(p.front === 'ar' ? t.frontAr : t.frontMean));
+  const mix = btn('opt-toggle opt-shuffle', t.shuffle); mix.setAttribute('aria-pressed', p.shuffle);
+  opts.append(front2, mix, btn('opt-toggle opt-restart', t.restart));
+  const keys = canHover ? [el('p', 'study-keys', t.keys)] : [];
+  return [bar, tally, labels, card, row, opts, ...keys];
+}
+function endView(r) {
+  const c = counts(r), box = el('div', 'study-end');
+  box.append(el('p', 'end-title', c.learn ? t.endSome : t.endAll), el('p', 'end-sub', t.endCounts(c.know, c.learn)));
+  const row = el('p', 'end-row');
+  if (c.learn) row.append(btn('pill-btn primary end-again', t.continueWith(c.learn)));
+  row.append(btn('pill-btn end-restart', t.restartAll(ids(st.set).length)));
+  box.append(row);
+  return box;
+}
+function sortCard(ok) {
+  const p = setState(st.set);
+  if (cardNow(p.round) === undefined) return;
+  p.round = mark(p.round, ok);
+  st.flipped = false;
+  keep();
+  renderStudy();
+}
+// the card flies off to its side before the next one comes
+function flyOut(card, ok) {
+  if (reduced) return sortCard(ok);
+  card.style.transition = 'transform 0.28s ease-in, opacity 0.28s';
+  const side = ok !== (root.dir === 'rtl') ? 1 : -1; // "know" sits on the right, on the left in Arabic
+  card.style.transform = `translateX(${side * 120}%) rotate(${side * 14}deg)`;
+  card.style.opacity = '0';
+  setTimeout(() => sortCard(ok), 230);
+}
+
+// Quiz: ten questions, four meanings each, the cards still to learn asked first.
+function quizView(s, p) {
+  const q = st.quiz ||= (() => {
+    const first = toLearn(p.round), rest = ids(st.set).filter((n) => !first.includes(n)).sort(() => Math.random() - 0.5);
+    return { list: [...first.sort(() => Math.random() - 0.5), ...rest].slice(0, 10), i: 0, score: 0, picked: null, opts: null };
+  })();
+  const total = q.list.length, n = q.list[q.i];
+  const bar = el('div', 'study-bar'); bar.style.setProperty('--done', `${(q.i / total) * 100}%`);
+  if (n === undefined) {
+    const box = el('div', 'study-end');
+    box.append(el('p', 'end-title', t.score(q.score, total)), el('p', 'end-row'));
+    box.lastChild.append(btn('pill-btn primary quiz-new', t.newQuiz));
+    return [bar, box];
+  }
+  const x = s.items[n - 1];
+  q.opts ||= choices(s.items, n, asmaLang());
+  const head = el('p', 'tally'); head.append(el('span', 'tally-pos', t.step(q.i + 1, total)));
+  const card = el('div', 'quiz-face'); card.append(el('p', 'quiz-q', t.question), s.side(x, 'ar'));
+  const ol = el('ol', 'quiz-opts');
+  ol.append(...q.opts.map((o) => {
+    const li = el('li'), b = btn('quiz-opt', s.answer(o));
+    b.dataset.n = o.n; b.lang = asmaLang(); b.disabled = q.picked != null;
+    if (q.picked != null) { b.classList.toggle('right', o.n === n); b.classList.toggle('wrong', o.n === q.picked && o.n !== n); }
+    li.append(b);
+    return li;
+  }));
+  const out = [bar, head, card, ol];
+  if (q.picked != null) {
+    const more = el('div', 'quiz-more'); more.append(s.back(x, 'ar'));
+    const row = el('p', 'end-row'); row.append(btn('pill-btn primary quiz-next', t.nextQ));
+    out.push(row, more);
+  }
+  return out;
+}
+
+study.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.matches('.study-close, .study-back')) return;
+  const p = st.set && setState(st.set);
+  if (b.dataset.set) { st.set = b.dataset.set; st.mode = 'cards'; st.flipped = false; st.quiz = null; }
+  else if (b.dataset.mode) { st.mode = b.dataset.mode; st.quiz = null; st.flipped = false; }
+  else if (b.classList.contains('flash')) { if (!b.dataset.dragged) st.flipped = !st.flipped; delete b.dataset.dragged; }
+  else if (b.classList.contains('learn-yes') || b.classList.contains('learn-no')) return flyOut($('.flash', study), b.classList.contains('learn-yes'));
+  else if (b.classList.contains('learn-undo')) { p.round = undo(p.round); st.flipped = false; keep(); }
+  else if (b.classList.contains('opt-front')) { p.front = p.front === 'ar' ? 'mean' : 'ar'; st.flipped = false; keep(); }
+  else if (b.classList.contains('opt-shuffle')) { p.shuffle = !p.shuffle; p.round = startRound(ids(st.set), p.shuffle); st.flipped = false; keep(); }
+  else if (b.classList.contains('opt-restart') || b.classList.contains('end-restart')) { p.round = startRound(ids(st.set), p.shuffle); st.flipped = false; keep(); }
+  else if (b.classList.contains('end-again')) { p.round = again(p.round); keep(); }
+  else if (b.classList.contains('quiz-opt')) {
+    const q = st.quiz; q.picked = Number(b.dataset.n);
+    if (q.picked === q.list[q.i]) q.score++;
+  }
+  else if (b.classList.contains('quiz-next')) { Object.assign(st.quiz, { i: st.quiz.i + 1, picked: null, opts: null }); }
+  else if (b.classList.contains('quiz-new')) st.quiz = null;
+  else return;
+  const flip = b.classList.contains('flash');
+  if (flip) $('.flash', study).classList.toggle('flipped', st.flipped); // keep the same card so the turn animates
+  else renderStudy();
+  if (!flip && !b.isConnected) ($('.flash', study) || $('.quiz-opt:not(:disabled), .pill-btn', study) || $('.study-close'))?.focus({ preventScroll: true });
+});
+// swipe the card: right for "know", left for "still learning"
+let drag = null;
+study.addEventListener('pointerdown', (e) => {
+  const card = e.target.closest('.flash');
+  if (card) drag = { card, x: e.clientX, y: e.clientY, dx: 0 };
+});
+study.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  drag.dx = e.clientX - drag.x;
+  if (Math.abs(drag.dx) < 8 && !drag.moving) return;
+  drag.moving = true;
+  drag.card.style.transition = 'none';
+  drag.card.style.transform = `translateX(${drag.dx}px) rotate(${drag.dx / 22}deg)`;
+  const toward = root.dir === 'rtl' ? -drag.dx : drag.dx; // positive: toward the "know" side
+  drag.card.classList.toggle('to-know', toward > 60);
+  drag.card.classList.toggle('to-learn', toward < -60);
+});
+const endDrag = () => {
+  if (!drag) return;
+  const { card, dx, moving } = drag;
+  drag = null;
+  if (!moving) return;
+  card.dataset.dragged = '1'; // the click that follows is not a flip
+  if (Math.abs(dx) > 100) return flyOut(card, (dx > 0) !== (root.dir === 'rtl'));
+  card.style.transition = ''; card.style.transform = '';
+  card.classList.remove('to-know', 'to-learn');
+};
+study.addEventListener('pointerup', endDrag);
+study.addEventListener('pointercancel', endDrag);
+function studyKey(e) {
+  if (e.key === 'Escape') { if (st.set) { st.set = null; renderStudy(); } else closeStudy(); return; }
+  const card = $('.flash', study);
+  if (!card || e.target.closest('input')) return;
+  if ((e.key === ' ' || e.key === 'Enter') && e.target.closest('button')) return; // the button handles it
+  const rtl = root.dir === 'rtl';
+  if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); st.flipped = !st.flipped; card.classList.toggle('flipped', st.flipped); }
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') flyOut(card, (e.key === 'ArrowRight') !== rtl);
+  else if ((e.ctrlKey || e.metaKey) && e.key === 'z') $('.learn-undo', study)?.click();
+}
+
+// ---- reading activity, like GitHub's contribution graph: verses read each day, the last 26 weeks ----
+const days = ((x) => (isObj(x) ? x : {}))(load('lecturesJour', {}));
+const seenToday = new Set(); // a verse counts once per day while the page stays open
+function countVerse(s, v) {
+  const key = dayKey(new Date());
+  if (seenToday.has(`${key}:${s}:${v}`)) return;
+  seenToday.add(`${key}:${s}:${v}`);
+  days[key] = (Number(days[key]) || 0) + 1;
+  save('lecturesJour', days);
+}
+function renderActivity() {
+  const now = new Date(), cells = grid(days, now, 26);
+  const fmt = new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : lang, { weekday: 'short', day: 'numeric', month: 'long' });
+  const box = el('div', 'activity-grid');
+  box.setAttribute('role', 'img');
+  const active = cells.filter((c) => c.n).length;
+  box.setAttribute('aria-label', t.activitySum(active, streak(days, now)));
+  box.append(...cells.map((c) => { const d = el('span', `day l${c.level}${c.future ? ' future' : ''}`); if (!c.future) d.title = t.activityDay(fmt.format(c.date), c.n); return d; }));
+  const legend = el('p', 'activity-foot');
+  const scale = el('span', 'activity-scale');
+  scale.append(t.less, ...[0, 1, 2, 3, 4].map((l) => el('span', `day l${l}`)), t.more);
+  legend.append(el('span', '', t.activitySum(active, streak(days, now))), scale);
+  $('.activity').replaceChildren(Object.assign(el('h3', 'activity-title', t.activityTitle), { id: 'activity-title' }), box, legend);
+}
+
 // ---- where the reader stopped: the first verse still on screen ----
 let pos = load('position', null);
 function fillResume() {
@@ -381,8 +680,10 @@ sheet.addEventListener('scroll', () => {
     const top = sheet.getBoundingClientRect().top + 60;
     const li = $$('.verses li[data-v]').find((el) => el.getBoundingClientRect().bottom > top);
     if (!li) return;
+    const was = pos && `${pos.s}:${pos.v}`;
     pos = { s: Number(li.dataset.s), v: Number(li.dataset.v), j: juzOpen };
     save('position', pos);
+    if (was !== `${pos.s}:${pos.v}`) countVerse(pos.s, pos.v);
   });
 }, { passive: true });
 function goToVerse(s, v) {
@@ -402,6 +703,7 @@ function openList() {
   hide(false);
   list.hidden = false;
   list.scrollTop = 0;
+  renderActivity();
   root.classList.add('reading');
   label.hidden = true;
   if (wide()) slideName(sideShift(list));
@@ -495,6 +797,7 @@ $('.close', sheet).addEventListener('click', () => hide());
 $('.prev').addEventListener('click', () => { if (juzOpen > 0) showJuz(juzOpen - 1); else if (juzOpen < 0 && current > 0) show(current - 1); });
 $('.next').addEventListener('click', () => { if (juzOpen >= 0) juzOpen < 29 && showJuz(juzOpen + 1); else if (current < 113) show(current + 1); });
 addEventListener('keydown', (e) => {
+  if (!study.hidden) return studyKey(e);
   if (e.key === 'Escape') { hide(); closeList(); return; }
   if (sheet.hidden || e.target.closest('input')) return;
   // the arrow keys follow the buttons on screen, which swap sides in Arabic

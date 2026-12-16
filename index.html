@@ -17,6 +17,7 @@
       <p class="label" aria-hidden="true" hidden></p>
       <p class="fallback" data-t="fallback" hidden></p>
       <button class="resume" type="button" hidden></button>
+      <button class="open-study" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3.5" y="6.5" width="13" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M7.5 4.5h11a2 2 0 0 1 2 2v8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg> <span data-t="studyOpen"></span></button>
       <button class="open-list" type="button"><span class="open-list-name" data-t="list"></span> <span class="counter"></span></button>
       <p class="langs">
         <button class="sound" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path class="waves" d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
@@ -29,7 +30,8 @@
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>
       </button>
       <h2 class="list-title" id="list-title"><span data-t="list"></span> <span class="counter"></span></h2>
-      <p class="tabs" role="group" data-t-label="tabs"><button type="button" data-view="surahs" data-t="list" aria-pressed="true"></button><button type="button" data-view="juz" aria-pressed="false"></button><button type="button" data-view="books" data-t="booksTab" aria-pressed="false"></button></p>
+      <section class="activity" aria-labelledby="activity-title"></section>
+      <p class="tabs" role="group" data-t-label="tabs"><button type="button" data-view="surahs" data-t="list" aria-pressed="true"></button><button type="button" data-view="juz" aria-pressed="false"></button><button type="button" data-view="books" data-t="booksTab" aria-pressed="false"></button><button type="button" data-view="asma" data-t="asmaTab" aria-pressed="false"></button></p>
       <div class="view-surahs">
         <input class="search" type="search" autocomplete="off" spellcheck="false" />
         <ol class="surahs"></ol>
@@ -45,6 +47,13 @@
         <ol class="juz-list"></ol>
       </div>
       <div class="view-books" hidden></div>
+      <div class="view-asma" hidden>
+        <p class="asma-hadith" data-t="asmaHadith"></p>
+        <input class="search asma-search" type="search" autocomplete="off" spellcheck="false" />
+        <ol class="asma-list"></ol>
+        <p class="no-match asma-none" data-t="asmaNone" hidden></p>
+        <p class="asma-source" data-t="asmaSource"></p>
+      </div>
       <footer class="foot">
         <p class="note" data-t="note"></p>
         <p class="credits" data-t="credits" data-html></p>
@@ -78,6 +87,16 @@
         <button class="next" type="button"><span class="next-name"></span> <span aria-hidden="true">›</span></button>
       </nav>
     </aside>
+    <section class="study" aria-labelledby="study-title" hidden>
+      <header class="study-top">
+        <button class="study-back" type="button" hidden></button>
+        <h2 class="study-title" id="study-title"></h2>
+        <button class="close study-close" type="button">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="study-body"></div>
+    </section>
   </main>
 
   <script type="module" src="/src/main.js"></script>

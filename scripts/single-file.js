@@ -2,7 +2,8 @@
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 const dir = 'dist/assets/';
 if (readdirSync(dir).filter((f) => f.endsWith('.js')).length !== 1) throw new Error('code was split into several files; the single file would be incomplete');
-let html = readFileSync('dist/index.html', 'utf8');
+// the page's security policy only allows script files, and this copy carries its code inside the page
+let html = readFileSync('dist/index.html', 'utf8').replace(/\s*<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
 for (const f of readdirSync(dir)) {
   const code = readFileSync(dir + f, 'utf8');
   if (f.endsWith('.js')) {

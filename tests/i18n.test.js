@@ -40,3 +40,7 @@ test('verse search looks through Arabic, French and English', async () => {
   assert.equal(fr.hits.length, 5);
   assert.ok(fr.total > 5);
 });
+test('quiz words do not shadow the surah navigation (t.next is a function)', async () => {
+  const { T } = await import('../src/i18n.js');
+  for (const l of ['fr', 'en', 'ar']) { assert.equal(typeof T[l].next, 'function', l); assert.equal(typeof T[l].prev, 'function', l); }
+});

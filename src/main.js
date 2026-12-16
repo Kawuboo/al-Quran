@@ -9,6 +9,7 @@ import { createAmbience } from './ambience.js';
 import surahs from './data/surahs.json';
 import verses from './data/verses.json';
 import juz from './data/juz.json';
+import asma from './data/names.json';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -61,6 +62,7 @@ function setLang(l) {
   renderList();
   renderJuz();
   if (!$('.view-books').hidden) renderBooks();
+  renderAsma();
   fillResume();
   fillNames();
   if (current >= 0) { fillSheet(); renderVerses(); if (wide()) slideName(sideShift(sheet)); }
@@ -239,6 +241,7 @@ $('.tabs').addEventListener('click', (e) => {
   $('.view-surahs').hidden = b.dataset.view !== 'surahs';
   $('.view-juz').hidden = b.dataset.view !== 'juz';
   $('.view-books').hidden = b.dataset.view !== 'books';
+  $('.view-asma').hidden = b.dataset.view !== 'asma';
   list.classList.toggle('in-book', b.dataset.view === 'books' && !!shelf.id);
   if (wide()) slideName(sideShift(list));
   if (b.dataset.view === 'books') renderBooks();
@@ -361,6 +364,38 @@ $('.view-books').addEventListener('click', (e) => {
   if (b.classList.contains('book-open')) openBook(b.dataset.id);
   else if (b.classList.contains('book-back')) openBook(shelf.ch ? shelf.id : null);
   else if (b.dataset.ch) openBook(shelf.id, Number(b.dataset.ch));
+});
+
+// ---- the 99 names of Allah: Arabic and transliteration, the meaning beneath; touch a name for its explanation ----
+// French or English follows the interface; the Arabic interface shows the French, as the library does.
+const asmaLang = () => (lang === 'en' ? 'en' : 'fr');
+function renderAsma() {
+  const q = fold($('.asma-search').value), k = asmaLang();
+  const items = asma.filter((x) => !q || String(x.n) === $('.asma-search').value.trim() || [x.ar, x.tr, x.fr, x.en].some((s) => fold(s).includes(q))).map((x) => {
+    const li = el('li'), b = el('button', 'asma-open');
+    b.type = 'button'; b.dataset.n = x.n; b.setAttribute('aria-expanded', 'false');
+    b.append(el('span', 'li-num', t.num(x.n)), Object.assign(el('span', 'li-tr', x.tr), { lang: 'ar-Latn' }),
+      Object.assign(el('span', 'li-mean', x[k]), { lang: k }), Object.assign(el('span', 'li-ar', x.ar), { lang: 'ar', dir: 'rtl' }));
+    li.append(b);
+    return li;
+  });
+  $('.asma-list').replaceChildren(...items);
+  $('.asma-none').hidden = items.length > 0;
+  $('.asma-search').placeholder = t.asmaSearch;
+  $('.asma-search').setAttribute('aria-label', t.asmaSearch);
+}
+$('.asma-search').addEventListener('input', renderAsma);
+$('.asma-list').addEventListener('click', (e) => {
+  const b = e.target.closest('.asma-open');
+  if (!b) return;
+  const li = b.parentElement, old = $('.extra', li);
+  b.setAttribute('aria-expanded', !old);
+  if (old) return old.remove();
+  const x = asma[b.dataset.n - 1], k = asmaLang(), other = k === 'fr' ? 'en' : 'fr';
+  const box = el('div', 'extra');
+  box.append(Object.assign(el('p', 'extra-text', x[k === 'fr' ? 'dfr' : 'den']), { lang: k, dir: 'ltr' }),
+    Object.assign(el('p', 'asma-other', t.asmaOther[other](x[other])), { lang: other }));
+  li.append(box);
 });
 
 // ---- where the reader stopped: the first verse still on screen ----

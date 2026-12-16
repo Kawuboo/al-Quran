@@ -413,7 +413,7 @@ const SETS = {
     side: (x, which) => {
       const k = asmaLang();
       const box = el('div', 'side');
-      if (which === 'ar') box.append(el('p', 'side-num', t.num(x.n)), Object.assign(el('p', 'side-ar', x.ar), { lang: 'ar', dir: 'rtl' }));
+      if (which === 'ar') box.append(el('p', 'side-num', t.num(x.n)), Object.assign(el('p', 'side-ar', x.ar), { lang: 'ar', dir: 'rtl' }), Object.assign(el('p', 'side-tr', x.tr), { lang: 'ar-Latn' }));
       else box.append(Object.assign(el('p', 'side-big', x[k]), { lang: k, dir: 'ltr' }));
       return box;
     },
@@ -421,7 +421,7 @@ const SETS = {
       const k = asmaLang();
       const box = el('div', 'side');
       if (front !== 'ar') box.append(Object.assign(el('p', 'side-ar small', x.ar), { lang: 'ar', dir: 'rtl' }));
-      box.append(Object.assign(el('p', 'side-tr', x.tr), { lang: 'ar-Latn' }));
+      if (front !== 'ar') box.append(Object.assign(el('p', 'side-tr', x.tr), { lang: 'ar-Latn' })); // with the Arabic in front, the transliteration is already there
       if (front === 'ar') box.append(Object.assign(el('p', 'side-mean', x[k]), { lang: k, dir: 'ltr' }));
       box.append(Object.assign(el('p', 'side-def', x[k === 'fr' ? 'dfr' : 'den']), { lang: k, dir: 'ltr' }));
       return box;

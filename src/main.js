@@ -10,6 +10,7 @@ import surahs from './data/surahs.json';
 import verses from './data/verses.json';
 import juz from './data/juz.json';
 import asma from './data/names.json';
+import { grid, streak, dayKey } from './activity.js';
 import { startRound, current as cardNow, mark, undo, counts, again, toLearn, choices, clean } from './learn.js';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -63,6 +64,7 @@ function setLang(l) {
   renderList();
   renderJuz();
   if (!$('.view-books').hidden) renderBooks();
+  if (!list.hidden) renderActivity();
   renderAsma();
   if (!study.hidden) renderStudy();
   fillResume();
@@ -562,7 +564,7 @@ function quizView(s, p) {
   const out = [bar, head, card, ol];
   if (q.picked != null) {
     const more = el('div', 'quiz-more'); more.append(s.back(x, 'ar'));
-    const row = el('p', 'end-row'); row.append(btn('pill-btn primary quiz-next', t.next));
+    const row = el('p', 'end-row'); row.append(btn('pill-btn primary quiz-next', t.nextQ));
     out.push(row, more);
   }
   return out;
@@ -633,6 +635,31 @@ function studyKey(e) {
   else if ((e.ctrlKey || e.metaKey) && e.key === 'z') $('.learn-undo', study)?.click();
 }
 
+// ---- reading activity, like GitHub's contribution graph: verses read each day, the last 26 weeks ----
+const days = ((x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}))(load('lecturesJour', {}));
+const seenToday = new Set(); // a verse counts once per day while the page stays open
+function countVerse(s, v) {
+  const key = dayKey(new Date());
+  if (seenToday.has(`${key}:${s}:${v}`)) return;
+  seenToday.add(`${key}:${s}:${v}`);
+  days[key] = (Number(days[key]) || 0) + 1;
+  save('lecturesJour', days);
+}
+function renderActivity() {
+  const now = new Date(), cells = grid(days, now, 26);
+  const fmt = new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : lang, { weekday: 'short', day: 'numeric', month: 'long' });
+  const box = el('div', 'activity-grid');
+  box.setAttribute('role', 'img');
+  const active = cells.filter((c) => c.n).length;
+  box.setAttribute('aria-label', t.activitySum(active, streak(days, now)));
+  box.append(...cells.map((c) => { const d = el('span', `day l${c.level}${c.future ? ' future' : ''}`); if (!c.future) d.title = t.activityDay(fmt.format(c.date), c.n); return d; }));
+  const legend = el('p', 'activity-foot');
+  const scale = el('span', 'activity-scale');
+  scale.append(t.less, ...[0, 1, 2, 3, 4].map((l) => el('span', `day l${l}`)), t.more);
+  legend.append(el('span', '', t.activitySum(active, streak(days, now))), scale);
+  $('.activity').replaceChildren(Object.assign(el('h3', 'activity-title', t.activityTitle), { id: 'activity-title' }), box, legend);
+}
+
 // ---- where the reader stopped: the first verse still on screen ----
 let pos = load('position', null);
 function fillResume() {
@@ -651,8 +678,10 @@ sheet.addEventListener('scroll', () => {
     const top = sheet.getBoundingClientRect().top + 60;
     const li = $$('.verses li[data-v]').find((el) => el.getBoundingClientRect().bottom > top);
     if (!li) return;
+    const was = pos && `${pos.s}:${pos.v}`;
     pos = { s: Number(li.dataset.s), v: Number(li.dataset.v), j: juzOpen };
     save('position', pos);
+    if (was !== `${pos.s}:${pos.v}`) countVerse(pos.s, pos.v);
   });
 }, { passive: true });
 function goToVerse(s, v) {
@@ -672,6 +701,7 @@ function openList() {
   hide(false);
   list.hidden = false;
   list.scrollTop = 0;
+  renderActivity();
   root.classList.add('reading');
   label.hidden = true;
   if (wide()) slideName(sideShift(list));

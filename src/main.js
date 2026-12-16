@@ -254,7 +254,7 @@ $('.tabs').addEventListener('click', (e) => {
 // ---- the library: hadith collections, read inside the list ----
 // The texts are shown as published; [[n]] marks where a translator's note is called.
 const BOOKS = ['qudsi', 'nawawi', 'jardins'];
-const shelf = load('livre', {}); // the book (and chapter) last open, to come back to it
+const shelf = ((x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}))(load('livre', {})); // the book (and chapter) last open, to come back to it
 if (!BOOKS.includes(shelf.id)) { shelf.id = null; shelf.ch = null; }
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
 function rich(tag, cls, text, l) {
@@ -429,11 +429,13 @@ const SETS = {
     answer: (x) => x[asmaLang()],
   },
 };
-const progress = load('etude', {}); // { [set]: { round, front, shuffle } }
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const progress = ((x) => (isObj(x) ? x : {}))(load('etude', {})); // { [set]: { round, front, shuffle } }
 const st = { set: null, mode: 'cards', flipped: false, quiz: null };
 const ids = (id) => SETS[id].items.map((x) => x.n);
 function setState(id) {
-  const p = progress[id] ||= {};
+  if (!isObj(progress[id])) progress[id] = {}; // saved data is checked: it may come from an older version
+  const p = progress[id];
   p.round = clean(p.round, ids(id));
   if (!['ar', 'mean'].includes(p.front)) p.front = 'ar';
   p.shuffle = p.shuffle === true;
@@ -441,7 +443,7 @@ function setState(id) {
 }
 const keep = () => save('etude', progress);
 function openStudy() {
-  hide(false); closeList(false);
+  hide(); closeList();
   study.hidden = false;
   root.classList.add('studying');
   renderStudy();
@@ -636,7 +638,7 @@ function studyKey(e) {
 }
 
 // ---- reading activity, like GitHub's contribution graph: verses read each day, the last 26 weeks ----
-const days = ((x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}))(load('lecturesJour', {}));
+const days = ((x) => (isObj(x) ? x : {}))(load('lecturesJour', {}));
 const seenToday = new Set(); // a verse counts once per day while the page stays open
 function countVerse(s, v) {
   const key = dayKey(new Date());

@@ -392,7 +392,7 @@ body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
 .still .open-study { animation: none; opacity: 0.85; }
 .open-study:hover { opacity: 1; }
 .reading .open-study { visibility: hidden; }
-@media (max-width: 720px) { .open-study { padding: 0 8px; font-size: 0.9rem; } .flash { height: min(46svh, 400px); } }
+@media (max-width: 720px) { .open-study { padding: 0 6px; font-size: 0.9rem; } .open-study svg { display: none; } }
 
 .study {
   position: fixed; inset: 0; z-index: 8; overflow-y: auto; overscroll-behavior: contain;
@@ -510,3 +510,4 @@ body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
 .quiz-opt.wrong { border-color: #f4ae78; color: #f4ae78; opacity: 1; text-decoration: line-through; }
 .quiz-more { margin: 22px 0 0; }
 @media (prefers-reduced-motion: reduce) { .flash-inner, .flash, .study { transition: none; animation: none; } }
+@media (max-width: 720px) { .flash { height: min(44svh, 380px); } .study-modes { margin-bottom: 10px; } }

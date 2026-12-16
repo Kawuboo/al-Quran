@@ -1,26 +1,32 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { grade, deck, mastered, choices, clean, WAIT } from '../src/learn.js';
+import { startRound, current, mark, undo, counts, again, toLearn, choices, clean } from '../src/learn.js';
 
 const names = JSON.parse(readFileSync(new URL('../src/data/names.json', import.meta.url), 'utf8'));
+const ids = names.map((x) => x.n);
 
-test('a known card climbs a box and comes back later; a missed one starts again today', () => {
-  let s = grade({}, 5, true, 100);
-  assert.deepEqual(s[5], { box: 1, due: 101 });
-  s = grade(s, 5, true, 101);
-  s = grade(s, 5, true, 103);
-  assert.deepEqual(s[5], { box: 3, due: 103 + WAIT[3] });
-  s = grade(s, 5, false, 104);
-  assert.deepEqual(s[5], { box: 1, due: 104 });
+test('a round, as in Quizlet: sort every card, then go again with the ones still to learn', () => {
+  let r = startRound([1, 2, 3, 4]);
+  assert.equal(current(r), 1);
+  r = mark(r, true); r = mark(r, false); r = mark(r, true); r = mark(r, false);
+  assert.equal(current(r), undefined);
+  assert.deepEqual(counts(r), { know: 2, learn: 2 });
+  assert.equal(mark(r, true), r); // nothing left to mark
+  r = again(r);
+  assert.deepEqual(r, { order: [2, 4], hist: [] });
 });
-test('the deck: due cards first, then new names in order, never more than asked', () => {
-  const s = { 3: { box: 2, due: 10 }, 7: { box: 1, due: 8 }, 9: { box: 4, due: 30 } };
-  assert.deepEqual(deck(s, 10, 5), [7, 3, 1, 2, 4]);
-  assert.equal(deck({}, 0).length, 20);
-  const all = Object.fromEntries(names.map((x) => [x.n, { box: 6, due: 99 }]));
-  assert.deepEqual(deck(all, 10), []);
-  assert.equal(mastered(all), 99);
+test('undo takes back the last card only', () => {
+  let r = mark(mark(startRound([5, 6, 7]), true), false);
+  r = undo(r);
+  assert.equal(current(r), 6);
+  assert.deepEqual(toLearn(r), []);
+  assert.deepEqual(undo(startRound([5])), startRound([5]));
+});
+test('shuffling keeps every card exactly once', () => {
+  const r = startRound(ids, true);
+  assert.notDeepEqual(r.order, ids);
+  assert.deepEqual([...r.order].sort((a, b) => a - b), ids);
 });
 test('the quiz: four different answers, the right one among them', () => {
   for (const n of [1, 8, 44, 94, 98]) {
@@ -30,7 +36,9 @@ test('the quiz: four different answers, the right one among them', () => {
     assert.equal(new Set(c.map((x) => x.en)).size, 4); // "The Guide" and "The Watcher" appear twice in the list
   }
 });
-test('saved progress: only sound entries are kept', () => {
-  assert.deepEqual(clean({ 1: { box: 2, due: 5 }, 100: { box: 1, due: 1 }, 2: { box: 9, due: 1 }, x: 3 }), { 1: { box: 2, due: 5 } });
-  assert.deepEqual(clean(null), {});
+test('a saved round is kept only when it fits the set', () => {
+  assert.deepEqual(clean({ order: [3, 1], hist: [true] }, ids), { order: [3, 1], hist: [true] });
+  assert.deepEqual(clean({ order: [3, 3], hist: [] }, ids), startRound(ids));
+  assert.deepEqual(clean({ order: [100], hist: [] }, ids), startRound(ids));
+  assert.deepEqual(clean(null, ids), startRound(ids));
 });

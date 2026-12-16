@@ -10,6 +10,7 @@ import surahs from './data/surahs.json';
 import verses from './data/verses.json';
 import juz from './data/juz.json';
 import asma from './data/names.json';
+import { grade, deck, mastered, choices, clean, today } from './learn.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -63,6 +64,7 @@ function setLang(l) {
   renderJuz();
   if (!$('.view-books').hidden) renderBooks();
   renderAsma();
+  renderLearn();
   fillResume();
   fillNames();
   if (current >= 0) { fillSheet(); renderVerses(); if (wide()) slideName(sideShift(sheet)); }
@@ -242,6 +244,7 @@ $('.tabs').addEventListener('click', (e) => {
   $('.view-juz').hidden = b.dataset.view !== 'juz';
   $('.view-books').hidden = b.dataset.view !== 'books';
   $('.view-asma').hidden = b.dataset.view !== 'asma';
+  $('.view-learn').hidden = b.dataset.view !== 'learn';
   list.classList.toggle('in-book', b.dataset.view === 'books' && !!shelf.id);
   if (wide()) slideName(sideShift(list));
   if (b.dataset.view === 'books') renderBooks();
@@ -396,6 +399,100 @@ $('.asma-list').addEventListener('click', (e) => {
   box.append(Object.assign(el('p', 'extra-text', x[k === 'fr' ? 'dfr' : 'den']), { lang: k, dir: 'ltr' }),
     Object.assign(el('p', 'asma-other', t.asmaOther[other](x[other])), { lang: other }));
   li.append(box);
+});
+
+// ---- learning the names: flip cards and a quiz, both feeding the same spaced repetition (src/learn.js) ----
+let cards = clean(load('apprentissage', {}));
+const learn = { mode: 'cards', queue: null, i: 0, flipped: false, picked: null, score: 0, sure: false };
+function newRound(practice = false) {
+  const size = learn.mode === 'quiz' ? 10 : 20;
+  let q = deck(cards, today(), size);
+  // nothing due: practise a random handful anyway
+  if (practice || !q.length) q = practice ? asma.map((x) => x.n).sort(() => Math.random() - 0.5).slice(0, size) : [];
+  Object.assign(learn, { queue: q, i: 0, flipped: false, picked: null, score: 0, opts: null });
+}
+function answer(ok) {
+  const n = learn.queue[learn.i];
+  cards = grade(cards, n, ok, today());
+  save('apprentissage', cards);
+  // a missed card comes back a little later in the same round, as in Anki
+  if (!ok && learn.mode === 'cards') learn.queue.splice(Math.min(learn.queue.length, learn.i + 4), 0, n);
+}
+function answerBox(x, k) {
+  const box = el('div', 'card-back');
+  box.append(Object.assign(el('p', 'card-tr', x.tr), { lang: 'ar-Latn' }), Object.assign(el('p', 'card-mean', x[k]), { lang: k, dir: 'ltr' }),
+    Object.assign(el('p', 'card-def', x[k === 'fr' ? 'dfr' : 'den']), { lang: k, dir: 'ltr' }));
+  return box;
+}
+function renderLearn() {
+  $('.learn-count').textContent = t.mastered(mastered(cards));
+  for (const b of $$('.learn-modes button')) b.setAttribute('aria-pressed', b.dataset.mode === learn.mode);
+  $('.learn-reset').textContent = learn.sure ? t.resetSure : t.reset;
+  $('.learn-reset').classList.toggle('sure', learn.sure);
+  if (!learn.queue) newRound();
+  const stage = $('.learn-stage'), k = asmaLang(), n = learn.queue[learn.i], x = asma[n - 1];
+  if (!x) {
+    const done = learn.mode === 'quiz' && learn.queue.length ? t.score(learn.score, learn.queue.length) : t.allDone;
+    const again = el('button', 'learn-btn learn-again', learn.mode === 'quiz' ? t.newQuiz : t.practice); again.type = 'button';
+    stage.replaceChildren(el('p', 'learn-done', done), again);
+    return;
+  }
+  const step = el('p', 'learn-step', t.step(learn.i + 1, learn.queue.length));
+  const ar = Object.assign(el('p', 'card-ar', x.ar), { lang: 'ar', dir: 'rtl' });
+  if (learn.mode === 'cards') {
+    const card = el('button', 'card' + (learn.flipped ? ' flipped' : ''));
+    card.type = 'button'; card.setAttribute('aria-label', learn.flipped ? '' : t.flipHint);
+    const front = el('div', 'card-face card-front'); front.append(el('p', 'card-num', t.num(x.n)), ar);
+    const back = el('div', 'card-face card-back-face'); back.append(Object.assign(el('p', 'card-ar small', x.ar), { lang: 'ar', dir: 'rtl' }), answerBox(x, k));
+    card.append(front, back);
+    const row = el('p', 'learn-row');
+    if (learn.flipped) {
+      for (const [cls, text] of [['learn-no', t.again], ['learn-yes', t.know]]) { const b = el('button', `learn-btn ${cls}`, text); b.type = 'button'; row.append(b); }
+    } else row.append(el('span', 'learn-hint', t.flipHint));
+    stage.replaceChildren(step, card, row);
+    return;
+  }
+  // quiz: the Arabic name, four meanings to choose from
+  learn.opts ??= choices(asma, n, k);
+  const ol = el('ol', 'quiz-opts');
+  ol.append(...learn.opts.map((o) => {
+    const li = el('li'), b = el('button', 'quiz-opt', o[k]);
+    b.type = 'button'; b.dataset.n = o.n; b.lang = k; b.disabled = learn.picked != null;
+    if (learn.picked != null) b.classList.toggle('right', o.n === n), b.classList.toggle('wrong', o.n === learn.picked && o.n !== n);
+    li.append(b);
+    return li;
+  }));
+  const parts = [step, el('p', 'quiz-q', t.question), Object.assign(el('div', 'quiz-card'), {}), ol];
+  parts[2].append(el('p', 'card-num', t.num(x.n)), ar);
+  if (learn.picked != null) {
+    const next = el('button', 'learn-btn learn-next', t.next); next.type = 'button';
+    parts.push(answerBox(x, k), Object.assign(el('p', 'learn-row'), {}));
+    parts.at(-1).append(next);
+  }
+  stage.replaceChildren(...parts);
+}
+$('.view-learn').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (!b.classList.contains('learn-reset')) learn.sure = false;
+  if (b.dataset.mode) { learn.mode = b.dataset.mode; learn.queue = null; }
+  else if (b.classList.contains('card')) learn.flipped = !learn.flipped;
+  else if (b.classList.contains('learn-yes') || b.classList.contains('learn-no')) { answer(b.classList.contains('learn-yes')); learn.i++; learn.flipped = false; }
+  else if (b.classList.contains('quiz-opt')) {
+    learn.picked = Number(b.dataset.n);
+    const ok = learn.picked === learn.queue[learn.i];
+    if (ok) learn.score++;
+    answer(ok);
+  }
+  else if (b.classList.contains('learn-next')) { learn.i++; learn.picked = null; learn.opts = null; }
+  else if (b.classList.contains('learn-again')) newRound(learn.mode === 'cards' || !deck(cards, today(), 10).length);
+  else if (b.classList.contains('learn-reset')) {
+    // two touches, so progress is never wiped by accident
+    if (learn.sure) { cards = {}; save('apprentissage', cards); learn.queue = null; }
+    learn.sure = !learn.sure;
+  }
+  renderLearn();
+  if (b.matches('.learn-yes, .learn-no, .learn-next, [data-mode], .learn-again')) $('.learn-stage button')?.focus({ preventScroll: true });
 });
 
 // ---- where the reader stopped: the first verse still on screen ----

@@ -371,15 +371,17 @@ $('.view-books').addEventListener('click', (e) => {
 });
 
 // ---- the 99 names of Allah: Arabic and transliteration, the meaning beneath; touch a name for its explanation ----
-// French or English follows the interface; the Arabic interface shows the French, as the library does.
-const asmaLang = () => (lang === 'en' ? 'en' : 'fr');
+// meanings and explanations follow the interface language
+const asmaLang = () => (lang === 'en' || lang === 'ar' ? lang : 'fr');
+const MEAN = { fr: 'fr', en: 'en', ar: 'mar' }, DEF = { fr: 'dfr', en: 'den', ar: 'dar' };
+const dirOf = (k) => (k === 'ar' ? 'rtl' : 'ltr');
 function renderAsma() {
   const q = fold($('.asma-search').value), k = asmaLang();
-  const items = asma.filter((x) => !q || String(x.n) === $('.asma-search').value.trim() || [x.ar, x.tr, x.fr, x.en].some((s) => fold(s).includes(q))).map((x) => {
+  const items = asma.filter((x) => !q || String(x.n) === $('.asma-search').value.trim() || [x.ar, x.tr, x.fr, x.en, x.mar].some((s) => fold(s).includes(q))).map((x) => {
     const li = el('li'), b = el('button', 'asma-open');
     b.type = 'button'; b.dataset.n = x.n; b.setAttribute('aria-expanded', 'false');
     b.append(el('span', 'li-num', t.num(x.n)), Object.assign(el('span', 'li-tr', x.tr), { lang: 'ar-Latn' }),
-      Object.assign(el('span', 'li-mean', x[k]), { lang: k }), Object.assign(el('span', 'li-ar', x.ar), { lang: 'ar', dir: 'rtl' }));
+      Object.assign(el('span', 'li-mean', x[MEAN[k]]), { lang: k }), Object.assign(el('span', 'li-ar', x.ar), { lang: 'ar', dir: 'rtl' }));
     li.append(b);
     return li;
   });
@@ -397,7 +399,7 @@ $('.asma-list').addEventListener('click', (e) => {
   if (old) return old.remove();
   const x = asma[b.dataset.n - 1], k = asmaLang(), other = k === 'fr' ? 'en' : 'fr';
   const box = el('div', 'extra');
-  box.append(Object.assign(el('p', 'extra-text', x[k === 'fr' ? 'dfr' : 'den']), { lang: k, dir: 'ltr' }),
+  box.append(Object.assign(el('p', 'extra-text', x[DEF[k]]), { lang: k, dir: dirOf(k) }),
     Object.assign(el('p', 'asma-other', t.asmaOther[other](x[other])), { lang: other }));
   li.append(box);
 });
@@ -409,12 +411,12 @@ const SETS = {
   asma: {
     items: asma,
     title: () => t.setAsma, sub: () => t.setAsmaSub,
-    // the two sides: the Arabic name, or its meaning in the interface language (French in Arabic)
+    // the two sides: the Arabic name, or its meaning in the interface language
     side: (x, which) => {
       const k = asmaLang();
       const box = el('div', 'side');
       if (which === 'ar') box.append(el('p', 'side-num', t.num(x.n)), Object.assign(el('p', 'side-ar', x.ar), { lang: 'ar', dir: 'rtl' }), Object.assign(el('p', 'side-tr', x.tr), { lang: 'ar-Latn' }));
-      else box.append(Object.assign(el('p', 'side-big', x[k]), { lang: k, dir: 'ltr' }));
+      else box.append(Object.assign(el('p', 'side-big', x[MEAN[k]]), { lang: k, dir: dirOf(k) }));
       return box;
     },
     back: (x, front) => {
@@ -422,11 +424,11 @@ const SETS = {
       const box = el('div', 'side');
       if (front !== 'ar') box.append(Object.assign(el('p', 'side-ar small', x.ar), { lang: 'ar', dir: 'rtl' }));
       if (front !== 'ar') box.append(Object.assign(el('p', 'side-tr', x.tr), { lang: 'ar-Latn' })); // with the Arabic in front, the transliteration is already there
-      if (front === 'ar') box.append(Object.assign(el('p', 'side-mean', x[k]), { lang: k, dir: 'ltr' }));
-      box.append(Object.assign(el('p', 'side-def', x[k === 'fr' ? 'dfr' : 'den']), { lang: k, dir: 'ltr' }));
+      if (front === 'ar') box.append(Object.assign(el('p', 'side-mean', x[MEAN[k]]), { lang: k, dir: dirOf(k) }));
+      box.append(Object.assign(el('p', 'side-def', x[DEF[k]]), { lang: k, dir: dirOf(k) }));
       return box;
     },
-    answer: (x) => x[asmaLang()],
+    answer: (x) => x[MEAN[asmaLang()]],
   },
 };
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -488,7 +490,7 @@ function cardsView(s, p) {
   const r = p.round, n = cardNow(r), c = counts(r), total = r.order.length;
   const bar = el('div', 'study-bar'); bar.style.setProperty('--done', `${(r.hist.length / total) * 100}%`);
   const tally = el('p', 'tally');
-  tally.append(Object.assign(el('span', 'tally-learn', String(c.learn)), { title: t.stillLearning }), el('span', 'tally-pos', t.step(Math.min(r.hist.length + 1, total), total)), Object.assign(el('span', 'tally-know', String(c.know)), { title: t.know }));
+  tally.append(Object.assign(el('span', 'tally-learn', t.num(c.learn)), { title: t.stillLearning }), el('span', 'tally-pos', t.step(Math.min(r.hist.length + 1, total), total)), Object.assign(el('span', 'tally-know', t.num(c.know)), { title: t.know }));
   const labels = el('p', 'tally-labels');
   labels.append(el('span', '', t.stillLearning), el('span', '', t.know));
   if (n === undefined) return [bar, tally, labels, endView(r)];
@@ -552,13 +554,13 @@ function quizView(s, p) {
     return [bar, box];
   }
   const x = s.items[n - 1];
-  q.opts ||= choices(s.items, n, asmaLang());
+  q.opts ||= choices(s.items, n, MEAN[asmaLang()]);
   const head = el('p', 'tally'); head.append(el('span', 'tally-pos', t.step(q.i + 1, total)));
   const card = el('div', 'quiz-face'); card.append(el('p', 'quiz-q', t.question), s.side(x, 'ar'));
   const ol = el('ol', 'quiz-opts');
   ol.append(...q.opts.map((o) => {
     const li = el('li'), b = btn('quiz-opt', s.answer(o));
-    b.dataset.n = o.n; b.lang = asmaLang(); b.disabled = q.picked != null;
+    b.dataset.n = o.n; b.lang = asmaLang(); b.dir = dirOf(b.lang); b.disabled = q.picked != null;
     if (q.picked != null) { b.classList.toggle('right', o.n === n); b.classList.toggle('wrong', o.n === q.picked && o.n !== n); }
     li.append(b);
     return li;

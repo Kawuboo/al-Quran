@@ -2,12 +2,14 @@
 // Arabic, transliteration and English: the list of Jami at-Tirmidhi 3507 as published by hadith-api
 // (Arabic edition and the English translation, public domain), word for word.
 // French names and the short meanings in French and English: names-fr-en.json, written for this site.
+// Short meanings and definitions in Arabic: names-ar.json, written for this site.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const src = (f) => JSON.parse(readFileSync(`sources/names/${f}`, 'utf8'));
 const ar = src('ara-tirmidhi-3507.json').hadiths[0].text;
 const en = src('eng-tirmidhi-3507.json').hadiths[0].text;
 const ours = src('names-fr-en.json');
+const oursAr = src('names-ar.json');
 
 // Arabic: the words between "illa huwa" and the end of the quote; two names are written in several words
 const words = ar.split(/\s+/);
@@ -30,7 +32,7 @@ for (const part of tail.split(/\),\s*/)) {
   enNames.push([name, m[2]]);
 }
 
-if (arNames.length !== 99 || enNames.length !== 99 || ours.length !== 99) throw new Error(`counts ${arNames.length} ${enNames.length} ${ours.length}`);
-const names = arNames.map((a, i) => ({ n: i + 1, ar: a, tr: enNames[i][1], en: enNames[i][0], ...ours[i] }));
+if (arNames.length !== 99 || enNames.length !== 99 || ours.length !== 99 || oursAr.length !== 99) throw new Error(`counts ${arNames.length} ${enNames.length} ${ours.length} ${oursAr.length}`);
+const names = arNames.map((a, i) => ({ n: i + 1, ar: a, tr: enNames[i][1], en: enNames[i][0], ...ours[i], ...oursAr[i] }));
 writeFileSync('src/data/names.json', JSON.stringify(names));
 console.log('ok', names.length, names[1], names[98]);

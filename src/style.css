@@ -528,3 +528,8 @@ body { font-family: var(--ui-font); -webkit-font-smoothing: antialiased; }
 .activity-scale .day { width: 10px; }
 .activity-scale .day:first-of-type { margin-inline-start: 4px; }
 .activity-scale .day:last-of-type { margin-inline-end: 4px; }
+/* Arabic meanings: no slanted Arabic */
+.li-mean[lang=ar], .side-mean[lang=ar] { font-style: normal; }
+.side-mean[lang=ar] { font-size: 1.35rem; }
+.side-def[lang=ar] { font-size: 1.2rem; line-height: 1.9; }
+.quiz-opt[lang=ar] { font-size: 1.15rem; }
